@@ -10,6 +10,12 @@ import simd
 // (yalnız iOS) HeadScanView.swift'teki uzantıda kaldı.
 
 #if os(iOS) || os(macOS)
+private extension simd_float4x4 {
+    func transformPoint(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        let r = self * SIMD4<Float>(p, 1); return SIMD3<Float>(r.x, r.y, r.z) / r.w
+    }
+}
+
 /// Modelin oturtulduğu kafa çerçevesi: kullanılan çapa (dünya) + kafa çerçevesinde uygulanan
 /// merkez düzeltmesi (m). Yüksek detay işçisi aynı çerçeveyi kullansın diye girdiyle taşınır.
 struct HeadScanFrame {
@@ -74,15 +80,58 @@ enum HeadScanFinalizer {
         return ScanRecon.box(enclosing: corners)
     }
 
+    /// Tanı: ham ağın (model birimi) kurulum kutusunun düzlemlerine değen köşeleri.
+    static func boxContact(raw: MeshData, box: PhotogrammetrySession.Request.Geometry,
+                           toHead: Similarity, shift: SIMD3<Float>) -> [String: Any] {
+        let lo = box.bounds.min, hi = box.bounds.max
+        let eps = simd_reduce_max(hi - lo) * 0.005
+        let names = ["-x", "+x", "-y", "+y", "-z", "+z"]
+        var perPlane = [Int](repeating: 0, count: 6)
+        var contact = 0, anterior = 0
+        var hlo = SIMD3<Float>(repeating: .greatestFiniteMagnitude), hhi = -hlo
+        for i in 0..<8 {
+            let c = SIMD3<Float>(i & 1 == 0 ? lo.x : hi.x, i & 2 == 0 ? lo.y : hi.y, i & 4 == 0 ? lo.z : hi.z)
+            let h = (toHead.apply(box.transform.matrix.transformPoint(c)) - shift) * 1000
+            hlo = simd_min(hlo, h); hhi = simd_max(hhi, h)
+        }
+        for p in raw.vertices {
+            let q = box.transform.matrix.inverse.transformPoint(p)
+            let d = [q.x - lo.x, hi.x - q.x, q.y - lo.y, hi.y - q.y, q.z - lo.z, hi.z - q.z]
+            var touched = false
+            for k in 0..<6 where d[k] < eps { perPlane[k] += 1; touched = true }
+            if touched {
+                contact += 1
+                if (toHead.apply(p) - shift).z > 0.05 { anterior += 1 }
+            }
+        }
+        var planes: [String: Int] = [:]
+        for k in 0..<6 { planes[names[k]] = perPlane[k] }
+        return ["verticesOnBoxPlanes": contact, "anteriorOnBoxPlanes_zgt50mm": anterior,
+                "perPlaneModelAxes": planes, "toleranceModelUnits": Double(eps),
+                "boxCornersHeadFrameMinMM": [hlo.x, hlo.y, hlo.z].map { Double($0) },
+                "boxCornersHeadFrameMaxMM": [hhi.x, hhi.y, hhi.z].map { Double($0) },
+                "verdict": anterior > 0 ? "KURULUM KUTUSU YÜZÜN ÖNÜNÜ KESMİŞ OLABİLİR" : "yüzün önünde kutu teması yok"]
+    }
+
     static func finalize(outputDir: URL, usdz: URL, poses: [Int: PhotogrammetrySession.Pose],
                          metas: [HeadShotMeta], anchor: HeadAnchor, followHead: Bool = false,
-                         fixedFrame: HeadScanFrame? = nil)
+                         fixedFrame: HeadScanFrame? = nil, diag: URL? = nil,
+                         reconBox: PhotogrammetrySession.Request.Geometry? = nil)
         -> (url: URL?, info: [String: Any], frame: HeadScanFrame?) {
         var info: [String: Any] = ["posesMapped": poses.count]
         var frame: HeadScanFrame?
         let items = (try? FileManager.default.contentsOfDirectory(at: outputDir, includingPropertiesForKeys: nil)) ?? []
         guard let obj = items.first(where: { $0.pathExtension.lowercased() == "obj" }) else { return (nil, info, nil) }
         info["modelRaw"] = ScanRecon.objStats(obj)
+        // Tanı (yalnız `diag` verilirse): her aşamanın ağı ayrı klasöre kopyalanır + ölçülür.
+        // Üretim çıktısı (outputDir) bu kopyalardan etkilenmez; kesim/kurulum algoritması değişmez.
+        let stagesDir = diag?.appendingPathComponent("stages", isDirectory: true)
+        var stages: [String: Any] = [:]
+        var rawCopy: URL?
+        if let stagesDir {
+            rawCopy = ScanDiagnostics.copyModelFiles(from: outputDir, to: stagesDir.appendingPathComponent("01_raw"))
+            stages["01_raw"] = MeshStats.compute(obj, unit: "model")
+        }
 
         var aligned = false
         do {
@@ -102,8 +151,42 @@ enum HeadScanFinalizer {
                 }
                 let toHead = HeadMeshPostProcess.compose(HeadMeshPostProcess.worldToHead(anchor: anchor), after: f.sim)
                 let r = try HeadMeshPostProcess.transformOBJ(at: obj, toHead: toHead, crop: true, unitScale: 1,
-                                                             fixedShift: fixedFrame?.shift)
+                                                             fixedShift: fixedFrame?.shift,
+                                                             removedOut: stagesDir?.appendingPathComponent("03_removed.obj"))
                 frame = HeadScanFrame(anchor: anchor, shift: r.centerShift)
+                if let stagesDir, let rawCopy {
+                    stages["crop"] = ["faceCountIn": r.faceCountIn, "faceCountOut": r.faceCountOut,
+                                      "removedVolume": r.removedEllipsoid, "removedFlatCap": r.removedFlatCap,
+                                      "removedIslands": r.removedIslands, "removedAnteriorZgt50mm": r.removedAnterior,
+                                      "cropFallback": r.cropFallback,
+                                      "centerShiftMM": [r.centerShift.x, r.centerShift.y, r.centerShift.z].map { Double($0 * 1000) }]
+                    // 02: kesimSİZ, aynı kafa çerçevesinde (merkez düzeltmesi dahil), mm — 03 ile üst üste oturur
+                    if let t = ScanDiagnostics.copyModelFiles(from: rawCopy.deletingLastPathComponent(),
+                                                              to: stagesDir.appendingPathComponent("02_transformed")) {
+                        let shifted = HeadMeshPostProcess.compose(
+                            Similarity(scale: 1, rotation: matrix_identity_float3x3, translation: -r.centerShift), after: toHead)
+                        _ = try? HeadMeshPostProcess.transformOBJ(at: t, toHead: shifted, crop: false, unitScale: 1000)
+                        stages["02_transformed"] = MeshStats.compute(t, unit: "mm")
+                    }
+                    // 03: kesilmiş, mm
+                    if let c = ScanDiagnostics.copyModelFiles(from: outputDir, to: stagesDir.appendingPathComponent("03_cropped")) {
+                        _ = try? HeadMeshPostProcess.transformOBJ(at: c, toHead: .identity, crop: false, unitScale: 1000)
+                        stages["03_cropped"] = MeshStats.compute(c, unit: "mm")
+                    }
+                    let removed = stagesDir.appendingPathComponent("03_removed.obj")
+                    if FileManager.default.fileExists(atPath: removed.path) {
+                        stages["03_removed"] = MeshStats.compute(removed, unit: "mm")
+                    }
+                    ScanDiagnostics.writeCropVolume(to: stagesDir.appendingPathComponent("crop_volume.obj"))
+                    // Model kurucunun KENDİ kutusu: kesim kapalı olsa bile o kutu yüzü kesmiş olabilir.
+                    // Ham ağın kutu yüzlerine değen köşeleri sayılır; değenlerden yüzün önünde olan
+                    // (kafa çerçevesinde z > 50 mm) varsa kurulum kutusu yüzü kırpmış demektir.
+                    if let reconBox, let raw = MeshData.load(rawCopy) {
+                        stages["reconBox"] = Self.boxContact(raw: raw, box: reconBox, toHead: toHead, shift: r.centerShift)
+                    } else {
+                        stages["reconBox"] = ["status": reconBox == nil ? "kutusuz kuruldu" : "ham ağ okunamadı"]
+                    }
+                }
                 info["centerShift"] = [r.centerShift.x, r.centerShift.y, r.centerShift.z].map { Double($0) }
                 info["facesAfterCrop"] = r.faceCountOut
                 aligned = true
@@ -117,6 +200,17 @@ enum HeadScanFinalizer {
         _ = try? HeadMeshPostProcess.transformOBJ(at: obj, toHead: .identity, crop: false,
                                                   unitScale: aligned ? 1000 : 1)
         info["model"] = ScanRecon.objStats(obj)
+        if let stagesDir {
+            if ScanDiagnostics.copyModelFiles(from: outputDir, to: stagesDir.appendingPathComponent("04_final")) != nil {
+                stages["04_final"] = MeshStats.compute(obj, unit: aligned ? "mm" : "model")
+            }
+            stages["aligned"] = aligned
+            stages["frame"] = "head: +Y yukari, +Z yuz onu, mm; 02/03/03_removed/crop_volume ayni cercevede"
+            for k in ["fitScale", "fitMedianError", "headMoved", "anchorMove", "frame"] where info[k] != nil {
+                stages["finalize_" + k] = info[k]
+            }
+            ScanDiagnostics.writeJSON(stages, to: stagesDir.appendingPathComponent("stages.json"))
+        }
         return (FileManager.default.fileExists(atPath: usdz.path) ? usdz : obj, info, frame)
     }
 }

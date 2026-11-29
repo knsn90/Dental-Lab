@@ -26,7 +26,8 @@ enum Reconstruct {
 
     /// `inputDir`: shot_NNNN.jpg + hd_input.json. `workDir`: boş çalışma klasörü.
     @MainActor
-    static func run(inputDir: URL, workDir: URL, detailName: String) async throws -> Output {
+    /// `diag`: verilirse (yalnız `bench`) her aşamanın ağı + ölçüleri oraya yazılır; işçi akışı vermez.
+    static func run(inputDir: URL, workDir: URL, detailName: String, diag: URL? = nil) async throws -> Output {
         let fm = FileManager.default
         guard let input = HeadScanHDInput.read(from: inputDir.appendingPathComponent(HeadScanHDInput.fileName)),
               let anchor = input.anchor else {
@@ -99,8 +100,14 @@ enum Reconstruct {
         let usdz = workDir.appendingPathComponent("preview_hd.usdz")
         let done = HeadScanFinalizer.finalize(outputDir: outputDir, usdz: usdz, poses: poses,
                                               metas: metas, anchor: anchor, followHead: true,
-                                              fixedFrame: input.frame)
+                                              fixedFrame: input.frame, diag: diag,
+                                              reconBox: diag != nil ? geometry : nil)
         info.merge(done.info) { _, new in new }
+        if let fr = done.frame {
+            info["frameOut"] = ["center": [fr.anchor.center.x, fr.anchor.center.y, fr.anchor.center.z].map { Double($0) },
+                                "front": [fr.anchor.front.x, fr.anchor.front.y, fr.anchor.front.z].map { Double($0) },
+                                "shift": [fr.shift.x, fr.shift.y, fr.shift.z].map { Double($0) }]
+        }
         // Hizasız model telefondakiyle aynı çerçevede değildir → sipariş eki olarak yüklenmez.
         guard (info["aligned"] as? Bool) == true else { throw err("model hizalanamadı (konum uyumu tutmadı)") }
 

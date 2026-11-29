@@ -48,3 +48,25 @@ Mac uyursa işçi durur; yarıda kalan iş 3 saat sonra yeniden sıraya alınır
 insert into lab_feature_flags (lab_id, key, enabled) values ('<lab id>', 'scan_hd', true)
 on conflict (lab_id, key) do update set enabled = true;
 ```
+
+## Yerel karşılaştırma — tanı paketi (Faz 1)
+
+Ağ, veritabanı ya da anahtar GEREKMEZ (`config.json` okunmaz). Girdi, telefondaki tanı modunun
+dışa aktardığı paketin açılmış hâlidir.
+
+```bash
+./build/scan-hd-worker bench <paket klasörü> <çıktı klasörü> \
+    [--sets original,masked] [--details reduced,medium,full]
+```
+
+- Her küme × ayrıntı için **tek kurulum** (ayrı süreç) → varsayılan 6 kurulum. Kesim KAPALI
+  (`diag/stages/02_transformed`) ve AÇIK (`03_cropped`) ağlar aynı kurulumdan çıkar → 12 ağ.
+- **Katı kip:** istenen ayrıntı tutmazsa alt ayrıntıya inilmez; kurulum raporda "başarısız" görünür
+  (8 GB Mac'te `full` bellek yüzünden düşebilir — bu da bir sonuçtur).
+- Kesimin attığı yüzler `03_removed.obj` (gruplar: `removed_volume` / `removed_flatcap` /
+  `removed_islands`), kesim hacmi `crop_volume.obj`. Hepsi aynı kafa çerçevesinde, mm.
+- Ortak çerçeve: paketteki `Model/hd_input.json` (telefonun çerçevesi), yoksa ilk başarılı kurulumunki.
+  `report.md` karşılaştırmadan önce çerçevenin aynı olduğunu ölçerek doğrular.
+- Çıktı: `report.md` + `report.json` (köşe/yüz, sınır kenarı/halkası, parça, sınır kutusu, atılan
+  yüzler, süre, istenen/gerçek ayrıntı, fitScale). Ağlar düzeltilmez, yumuşatılmaz, delik doldurulmaz.
+- Paket hasta verisi içerir: çıktı klasörünü buluta/depoya koymayın, işiniz bitince silin.

@@ -186,6 +186,12 @@ enum HeadMeshPostProcess {
         let vertexCountOut: Int
         let boundsMin: SIMD3<Float>   // mm
         let boundsMax: SIMD3<Float>   // mm
+        // Tanı (yalnız sayım; davranışı etkilemez). Kesimin hangi adımda kaç yüz attığı.
+        var removedEllipsoid = 0       // hacim (elipsoit ∪ boyun) dışı
+        var removedFlatCap = 0         // alt düz kapak
+        var removedIslands = 0         // küçük adacıklar
+        var removedAnterior = 0        // atılanlardan merkezi z > 5 cm olanlar (yüzün önü: burun/dudak)
+        var cropFallback = false       // %90'dan fazlası kesildi → kesimsiz devam edildi
     }
 
     /// OBJ'yi yerinde dönüştürür: `toHead` (model → kafa, metre) uygular, hacim dışını
@@ -194,7 +200,8 @@ enum HeadMeshPostProcess {
     /// (yüksek detay işçisi: telefondaki modelle aynı çerçeve için telefonun bulduğu düzeltme).
     @discardableResult
     static func transformOBJ(at url: URL, toHead: Similarity, crop: Bool = true,
-                             unitScale: Float = 1000, fixedShift: SIMD3<Float>? = nil) throws -> Result {
+                             unitScale: Float = 1000, fixedShift: SIMD3<Float>? = nil,
+                             removedOut: URL? = nil) throws -> Result {
         let text = try String(contentsOf: url, encoding: .utf8)
         var v: [SIMD3<Float>] = []; v.reserveCapacity(60000)
         var vExtra: [Substring] = []     // köşe rengi vb. (x y z'den sonrası)
@@ -241,16 +248,18 @@ enum HeadMeshPostProcess {
         var headPts = v.map { toHead.apply($0) }
         let shift = crop ? (fixedShift ?? refineCenter(headPts)) : .zero
         if shift != .zero { for i in headPts.indices { headPts[i] -= shift } }
-        var keptFaces: [(g: Int, idx: [(Int, Int, Int)])] = []
+        // `i`: yüzün özgün sırası (tanı: atılan yüzlerin nedenini izlemek için; çıktıyı etkilemez)
+        var keptFaces: [(g: Int, idx: [(Int, Int, Int)], i: Int)] = []
         keptFaces.reserveCapacity(faces.count)
-        for f in faces {
+        var removedWhy: [Int: UInt8] = [:]      // yüz sırası → 1 hacim · 2 düz kapak · 3 adacık
+        for (fi, f) in faces.enumerated() {
             guard f.idx.allSatisfy({ $0.0 >= 0 && $0.0 < v.count }) else { continue }
             if crop {
                 var c = SIMD3<Float>.zero
                 for t in f.idx { c += headPts[t.0] }
-                if !keep(c / Float(f.idx.count)) { continue }
+                if !keep(c / Float(f.idx.count)) { removedWhy[fi] = 1; continue }
             }
-            keptFaces.append(f)
+            keptFaces.append((f.g, f.idx, fi))
         }
         // Alt kapak: model kurucu, kutunun tabanının omuzları kestiği yeri düz bir levhayla
         // kapatıyor. En alttaki 12 mm'lik dilimde yatay yüzler çoksa o dilim atılır.
@@ -258,7 +267,7 @@ enum HeadMeshPostProcess {
             var minY = Float.greatestFiniteMagnitude
             for f in keptFaces { for t in f.idx { minY = min(minY, headPts[t.0].y) } }
             let limit = minY + 0.012
-            func centerY(_ f: (g: Int, idx: [(Int, Int, Int)])) -> Float {
+            func centerY(_ f: (g: Int, idx: [(Int, Int, Int)], i: Int)) -> Float {
                 f.idx.reduce(Float(0)) { $0 + headPts[$1.0].y } / Float(f.idx.count)
             }
             var flat = 0
@@ -267,7 +276,10 @@ enum HeadMeshPostProcess {
                 let n = simd_cross(b - a, c - a), len = simd_length(n)
                 if len > 0, abs(n.y) / len > 0.85 { flat += 1 }
             }
-            if flat >= 100 { keptFaces = keptFaces.filter { centerY($0) >= limit } }
+            if flat >= 100 {
+                for f in keptFaces where centerY(f) < limit { removedWhy[f.i] = 2 }
+                keptFaces = keptFaces.filter { centerY($0) >= limit }
+            }
         }
         // Başa bağlı olmayan parçaları at: kesim hacmine giren komşu eşya kırıntıları (arkadaki
         // yüzey, yandaki nesne) baştan ayrı adacıklardır. En büyük adacık baştır; ona yakın
@@ -288,12 +300,25 @@ enum HeadMeshPostProcess {
             var size: [Int: Int] = [:]
             for f in keptFaces { size[find(f.idx[0].0), default: 0] += 1 }
             let largest = size.values.max() ?? 0
+            for f in keptFaces where size[find(f.idx[0].0)]! * 10 < largest * 3 { removedWhy[f.i] = 3 }
             keptFaces = keptFaces.filter { size[find($0.idx[0].0)]! * 10 >= largest * 3 }
         }
         // Çok agresif kestiyse (yanlış hizalama) kesmeden devam et
         if crop, keptFaces.count < faces.count / 10 {
-            return try transformOBJ(at: url, toHead: toHead, crop: false, unitScale: unitScale)
+            var r = try transformOBJ(at: url, toHead: toHead, crop: false, unitScale: unitScale)
+            r.cropFallback = true
+            return r
         }
+        // Tanı: neden sayımları + (istenirse) atılan yüzler ayrı OBJ (mm, kafa çerçevesi). Yalnız okur.
+        var diagCounts = (ell: 0, cap: 0, isl: 0, ant: 0)
+        for (fi, why) in removedWhy {
+            switch why { case 1: diagCounts.ell += 1; case 2: diagCounts.cap += 1; default: diagCounts.isl += 1 }
+            let f = faces[fi]
+            var c = SIMD3<Float>.zero
+            for t in f.idx { c += headPts[t.0] }
+            if (c / Float(f.idx.count)).z > 0.05 { diagCounts.ant += 1 }
+        }
+        if let removedOut { writeRemoved(removedWhy, faces: faces, pts: headPts, to: removedOut) }
 
         var vMap = [Int](repeating: -1, count: v.count)
         var vnMap = [Int](repeating: -1, count: vn.count)
@@ -338,7 +363,35 @@ enum HeadMeshPostProcess {
         }
         try out.write(to: url, atomically: true, encoding: .utf8)
         return Result(centerShift: shift, faceCountIn: faces.count, faceCountOut: keptFaces.count, vertexCountOut: outV.count,
-                      boundsMin: lo, boundsMax: hi)
+                      boundsMin: lo, boundsMax: hi, removedEllipsoid: diagCounts.ell, removedFlatCap: diagCounts.cap,
+                      removedIslands: diagCounts.isl, removedAnterior: diagCounts.ant)
+    }
+
+    /// Kesimin attığı yüzler: neden başına bir OBJ grubu (removed_volume / removed_flatcap /
+    /// removed_islands). mm, kafa çerçevesi (merkez düzeltmesi uygulanmış) — 02/03 ağlarıyla üst üste oturur.
+    private static func writeRemoved(_ why: [Int: UInt8], faces: [(g: Int, idx: [(Int, Int, Int)])],
+                                     pts: [SIMD3<Float>], to url: URL) {
+        var vMap: [Int: Int] = [:]
+        var verts = ""
+        var groups: [UInt8: String] = [:]
+        for fi in why.keys.sorted() {
+            let f = faces[fi]
+            var line = "f"
+            for t in f.idx {
+                if vMap[t.0] == nil {
+                    vMap[t.0] = vMap.count + 1
+                    let p = pts[t.0] * 1000
+                    verts += "v \(fmt(p.x)) \(fmt(p.y)) \(fmt(p.z))\n"
+                }
+                line += " \(vMap[t.0]!)"
+            }
+            groups[why[fi]!, default: ""] += line + "\n"
+        }
+        var out = "# Siman tani — kesimin attigi yuzler, kafa cercevesi, mm\n" + verts
+        for (k, name) in [(UInt8(1), "removed_volume"), (2, "removed_flatcap"), (3, "removed_islands")] {
+            if let g = groups[k] { out += "g \(name)\n" + g }
+        }
+        try? out.write(to: url, atomically: true, encoding: .utf8)
     }
 
     private static func fmt(_ f: Float) -> String { String(format: "%.5f", f) }

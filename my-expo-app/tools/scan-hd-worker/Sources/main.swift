@@ -7,6 +7,8 @@ import RealityKit
 //   scan-hd-worker once                      sıradaki tek işi yapar, çıkar
 //   scan-hd-worker local <girdi> <çıktı> [reduced|medium|full]
 //                                            ağ olmadan, yerel klasörden kurar (deneme / alt süreç)
+//   scan-hd-worker bench <paket> <çıktı> [--sets original,masked] [--details reduced,medium,full]
+//                                            tanı paketiyle yerel karşılaştırma (ağ/anahtar YOK, katı kip)
 //
 // Yapılandırma: ~/.config/siman-scan-hd/config.json
 //   { "supabaseUrl": "https://….supabase.co", "serviceRoleKey": "…", "detail": "medium", "pollSeconds": 30 }
@@ -113,26 +115,31 @@ func process(_ job: Job, api: Supabase, detail wanted: String) async {
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
-    print("kullanım: scan-hd-worker run | once | local <girdi> <çıktı> [reduced|medium|full]")
+    print("kullanım: scan-hd-worker run | once | local <girdi> <çıktı> [reduced|medium|full] | bench <paket> <çıktı>")
     exit(2)
 }
 guard PhotogrammetrySession.isSupported else { print("Bu Mac model kurmayı desteklemiyor."); exit(3) }
 
 switch args[1] {
-case "local":
+case "bench":
+    exit(await Bench.main(Array(args.dropFirst(2))))
+
+case "local", "bench-one":
     guard args.count >= 4 else { print("kullanım: scan-hd-worker local <girdi> <çıktı> [ayrıntı]"); exit(2) }
     let work = URL(fileURLWithPath: args[3], isDirectory: true)
     try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     var result: [String: Any]
     do {
+        // bench-one: aşama ağları + ölçüler work/diag altına (yalnız karşılaştırma aracı)
         let out = try await Reconstruct.run(inputDir: URL(fileURLWithPath: args[2], isDirectory: true),
-                                            workDir: work, detailName: args.count > 4 ? args[4] : "medium")
+                                            workDir: work, detailName: args.count > 4 ? args[4] : "medium",
+                                            diag: args[1] == "bench-one" ? work.appendingPathComponent("diag") : nil)
         result = ["ok": true, "files": out.files.map(\.path), "info": out.info]
     } catch {
         result = ["ok": false, "error": error.localizedDescription]
     }
     let ok = (result["ok"] as? Bool) == true
-    if let d = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
+    if let d = try? JSONSerialization.data(withJSONObject: ScanDiagnostics.clean(result), options: [.prettyPrinted, .sortedKeys]) {
         try? d.write(to: work.appendingPathComponent("result.json"))
         if !ok { FileHandle.standardError.write(d) }
     }

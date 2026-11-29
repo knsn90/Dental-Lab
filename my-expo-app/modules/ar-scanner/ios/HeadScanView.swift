@@ -40,6 +40,10 @@ final class HeadScanModel: ObservableObject {
     /// Birleşik tarama: yüz ve tam kafa tek akışta. Kareler tam çözünürlükte diske yazılır,
     /// ön yay dolunca "yüz olarak" bitirilebilir, devam edilirse tam kafa olur.
     let unified: Bool
+    /// Tanı modu (Faz 1): varsayılan KAPALI. `diagOn` başlığa 2 sn basılı tutunca açılır;
+    /// kayıt (`diag`) yalnız Başlat'a basılınca oluşturulur. nil iken hiçbir tanı kodu çalışmaz.
+    @Published var diagOn = false
+    var diag: ScanDiagnostics?
 
     init(store: HeadSampleStore, unified: Bool = false) { self.store = store; self.unified = unified }
 
@@ -76,6 +80,9 @@ struct HeadScanView: View {
     @State private var stage: Stage = .capturing
     @State private var started = false
     @State private var previewColor = true   // önizlemede doku açık mı
+    @State private var diagReconStart: Date?
+    @State private var diagCollected = false
+    @State private var pendingDiag: [URL] = []
 
     let dirs: ObjectCaptureDirs
     let text: HeadScanText
@@ -102,8 +109,15 @@ struct HeadScanView: View {
             }
         }
         .environment(\.layoutDirection, text.isRTL ? .rightToLeft : .leftToRight)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: stage) { _, s in diagCollectIfDone(s) }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            pendingDiag = HeadScanDiagnosticsIO.pendingPackages()   // klasör yoksa boş; dosya oluşturmaz
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            diagCollectIfDone(.failed("closed"))   // tanı açıksa ve toplanmadıysa: erken kapanışta da paket eksiksiz kalsın
+        }
     }
 
     // MARK: Çekim
@@ -157,6 +171,12 @@ struct HeadScanView: View {
                     } else {
                         Text(unified ? text.unifiedTitle : text.title)
                             .font(.system(size: 15, weight: .semibold)).foregroundColor(.white)
+                            .onLongPressGesture(minimumDuration: 2) {
+                                // Yalnız nişan alırken (henüz kare yok) açılıp kapanır
+                                guard model.phase == .aiming, model.diag == nil else { return }
+                                model.diagOn.toggle()
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            }
                     }
                     Spacer()
                     Text(text.shots(model.shots))
@@ -165,6 +185,9 @@ struct HeadScanView: View {
                         .background(.ultraThinMaterial, in: Capsule())
                 }
                 .padding(.horizontal, 16).padding(.top, 14)
+
+                if model.diagOn { diagBadge.padding(.top, 8) }
+                pendingDiagBar.padding(.top, 8)
 
                 Spacer()
 
@@ -205,6 +228,40 @@ struct HeadScanView: View {
         }
     }
 
+    private var diagBadge: some View {
+        Text(text.diagBadge)
+            .font(.system(size: 11, weight: .bold)).foregroundColor(.black)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(warn, in: Capsule())
+            .accessibilityLabel(text.diagBadge)
+    }
+
+    /// Bu taramanın tanı paketi (yalnız tanı kaydı varsa; önizleme ve hata ekranında).
+    @ViewBuilder private var diagExportBar: some View {
+        if let diag = model.diag {
+            let images = dirs.images, out = dirs.outputDir
+            DiagPackageBar(package: diag.root.deletingLastPathComponent(), text: text, tint: warn,
+                           prepare: { HeadScanDiagnosticsIO.collect(diag: diag, imagesDir: images, outputDir: out) },
+                           onDeleted: { model.diag = nil })
+        }
+    }
+
+    /// Önceki taramalardan cihazda kalan paketler (model kurulamadı, ekran erken kapandı, silinmedi).
+    @ViewBuilder private var pendingDiagBar: some View {
+        if model.phase == .aiming, let first = pendingDiag.first {
+            VStack(spacing: 6) {
+                Text(text.diagPending(pendingDiag.count))
+                    .font(.system(size: 12, weight: .semibold)).foregroundColor(.white)
+                DiagPackageBar(package: first, text: text, tint: warn,
+                               onDeleted: { pendingDiag = HeadScanDiagnosticsIO.pendingPackages() })
+                    .id(first)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.55)))
+            .padding(.horizontal, 16)
+        }
+    }
+
     private func bandRow(_ label: String, _ n: Int, _ need: Int) -> some View {
         HStack(spacing: 8) {
             Circle().fill(n >= need ? accent : Color.white.opacity(0.25)).frame(width: 8, height: 8)
@@ -242,7 +299,15 @@ struct HeadScanView: View {
     }
 
     private func primaryAction() {
-        if model.phase == .aiming { model.startRequested = true } else { finish() }
+        if model.phase == .aiming {
+            if model.diagOn, model.diag == nil, let root = HeadScanDiagnosticsIO.newRoot() {
+                model.diag = ScanDiagnostics(root: root)
+                model.diag?.writeJSON(["mode": unified ? "unified" : "head", "device": UIDevice.current.model,
+                                       "system": UIDevice.current.systemVersion,
+                                       "maxShots": HeadScanController.maxShots(unified: unified)], name: "session.json")
+            }
+            model.startRequested = true
+        } else { finish() }
     }
 
     // MARK: Model kurma
@@ -281,6 +346,7 @@ struct HeadScanView: View {
                     .font(.system(size: 12)).foregroundColor(.white.opacity(0.6))
                     .multilineTextAlignment(.center).padding(.horizontal, 32)
                 Spacer()
+                diagExportBar
                 HStack(spacing: 12) {
                     Button(action: { onFinish(nil) }) {
                         Text(text.rescan).font(.system(size: 16, weight: .semibold)).foregroundColor(.white)
@@ -301,11 +367,39 @@ struct HeadScanView: View {
             Text(text.failedTitle).font(.system(size: 18, weight: .semibold)).foregroundColor(.white)
             Text(message).font(.system(size: 13)).foregroundColor(.white.opacity(0.7))
                 .multilineTextAlignment(.center).padding(.horizontal, 32)
+            diagExportBar
             Button(action: { onFinish(nil) }) {
                 Text(text.close).font(.system(size: 16, weight: .semibold)).foregroundColor(.black)
                     .frame(width: 180, height: 50).background(accent, in: Capsule())
             }
         }
+    }
+
+    /// Tanı: model kurulmadan önce kare konumları + çapa (capture.json). Kapalıyken hiçbir şey yapmaz.
+    private func diagBeforeRecon(metas: [HeadShotMeta], anchor: HeadAnchor) {
+        guard let d = model.diag else { return }
+        diagReconStart = Date()
+        let hd = HeadScanHDInput(masked: false, anchor: anchor, metas: metas, photosDir: nil)
+        if let data = try? JSONEncoder().encode(hd) {
+            try? data.write(to: d.root.appendingPathComponent("capture.json"), options: .atomic)
+        }
+    }
+
+    /// Tanı: kurulum bitince (önizleme ya da hata) özet yazılır, kareler + model pakete klonlanır.
+    private func diagCollectIfDone(_ s: Stage) {
+        guard let d = model.diag, !diagCollected else { return }
+        let outcome: String
+        switch s {
+        case .preview: outcome = "preview"
+        case .failed(let m): outcome = "failed: " + m
+        default: return
+        }
+        diagCollected = true
+        d.writeSummary(["outcome": outcome, "shots": model.shots, "faceShots": model.faceShots,
+                        "faceSeconds": model.faceSeconds,
+                        "reconstructionSeconds": diagReconStart.map { Date().timeIntervalSince($0) } ?? -1])
+        let images = dirs.images, out = dirs.outputDir
+        Task.detached(priority: .utility) { HeadScanDiagnosticsIO.collect(diag: d, imagesDir: images, outputDir: out) }
     }
 
     private func finish() {
@@ -314,6 +408,8 @@ struct HeadScanView: View {
         stage = .reconstructing(0)
         let store = model.store
         let metas = store.metas.sorted { $0.id < $1.id }
+        diagBeforeRecon(metas: metas, anchor: anchor)
+        let diagRoot = model.diag?.root
         let outputDir = dirs.outputDir, usdz = dirs.outputUSDZ, checkpoint = dirs.checkpoint
         let noModel = text.noModel
         if unified {
@@ -342,7 +438,7 @@ struct HeadScanView: View {
                     case .processingComplete:
                         let done = await Task.detached(priority: .userInitiated) {
                             HeadScanFinalizer.finalize(outputDir: outputDir, usdz: usdz, poses: poses,
-                                                       metas: metas, anchor: anchor)
+                                                       metas: metas, anchor: anchor, diag: diagRoot)
                         }.value
                         var info = done.info
                         info["mode"] = "head"; info["shots"] = metas.count
@@ -369,13 +465,14 @@ struct HeadScanView: View {
     private func finishUnified(store: HeadSampleStore, metas: [HeadShotMeta], anchor: HeadAnchor) {
         let outputDir = dirs.outputDir, usdz = dirs.outputUSDZ, checkpoint = dirs.checkpoint
         let noModel = text.noModel
+        let diag = model.diag, diagRoot = model.diag?.root
         var info: [String: Any] = ["mode": "unified", "shots": metas.count,
                                    "faceShots": model.faceShots, "faceSeconds": model.faceSeconds]
         Task { @MainActor in
             // Karartılmış kareler hemen hemen eksiksizse önce onlarla denenir; konum çözümü
             // tutmazsa özgün karelere dönülür (eski davranış).
             await Task.detached(priority: .userInitiated) {
-                HeadScanFinalizer.darkenAll(store: store, metas: metas, anchor: anchor) { f in
+                HeadScanFinalizer.darkenAll(store: store, metas: metas, anchor: anchor, diag: diag) { f in
                     Task { @MainActor in stage = .reconstructing(f * 0.08) }
                 }
             }.value
@@ -463,10 +560,13 @@ struct HeadScanView: View {
                     _ = await ScanRecon.run(session, request(nil), alive: { true }, progress: onModel)
                 }
                 info["attempt"] = attempt
+                // Tanı: kurulumda gerçekten kullanılan kutu (kutusuz yedek denemede nil)
+                let usedBox = diagRoot != nil && attempt != "new-session-no-box" ? geometry : nil
 
                 let done = await Task.detached(priority: .userInitiated) {
                     HeadScanFinalizer.finalize(outputDir: outputDir, usdz: usdz, poses: poses,
-                                               metas: metas, anchor: anchor, followHead: true)
+                                               metas: metas, anchor: anchor, followHead: true, diag: diagRoot,
+                                               reconBox: usedBox)
                 }.value
                 info.merge(done.info) { _, new in new }
                 ScanRecon.writeInfo(info, to: outputDir)
@@ -495,17 +595,22 @@ struct HeadScanView: View {
 extension HeadScanFinalizer {
     /// Bütün karelerin arka planı karartılmış kopyalarını üretir (tarama bittikten sonra, arka planda).
     static func darkenAll(store: HeadSampleStore, metas: [HeadShotMeta], anchor: HeadAnchor,
-                          progress: @escaping (Double) -> Void) {
+                          diag: ScanDiagnostics? = nil, progress: @escaping (Double) -> Void) {
         let context = CIContext(options: [.cacheIntermediates: false])
         guard let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return }
         for (i, meta) in metas.enumerated() {
             autoreleasepool {
                 guard let input = store.maskInput(id: meta.id),
-                      let image = CIImage(contentsOf: store.photoURL(id: meta.id)) else { return }
+                      let image = CIImage(contentsOf: store.photoURL(id: meta.id)) else {
+                    diag?.recordMask(id: meta.id, type: "none", coverage: 0, mask: nil, width: 0, height: 0); return
+                }
                 let g = meta.gravity.count >= 3 ? SIMD3<Double>(meta.gravity[0], meta.gravity[1], meta.gravity[2]) : nil
+                let report: ((String, Double, [UInt8], Int, Int) -> Void)? = diag.map { d in
+                    { type, cov, mask, w, h in d.recordMask(id: meta.id, type: type, coverage: cov, mask: mask, width: w, height: h) }
+                }
                 guard let dark = HeadScanController.backgroundDarkened(
                         image, gravity: g, context: context, depth: input.depth, intrinsics: input.intrinsics,
-                        cameraToWorld: input.cameraToWorld, anchor: anchor),
+                        cameraToWorld: input.cameraToWorld, anchor: anchor, report: report),
                       let jpeg = context.jpegRepresentation(
                         of: dark.image.settingProperties(HeadSampleStore.exifMetadata(meta)), colorSpace: srgb,
                         options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9])
@@ -731,24 +836,33 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
             else { ok = true; hint = guidance() }
         } else { hint = .tracking }
         setHint(hint, force: false)
+        if !ok, let d = model.diag { d.gate("\(hint)", time: now) }   // tanı: kapı nedeni
         // Sesli rehber: ezgi yalnız mesafe göstergesi yeşilken (ideal aralık) çalar; gösterge
         // kırmızıya dönünce ya da başka bir uyarı varken susar → ses ile ekran aynı şeyi söyler.
         sound.muted = !model.soundOn
         sound.setActive(ok && HeadScanGeometry.idealDistanceCM.contains(cm))
 
-        guard ok, !inFlight, store.count < Self.maxShots(unified: model.unified) else { return }
+        guard ok else { return }
+        let diag = model.diag
+        if inFlight { diag?.gate("inFlight", time: now); return }
+        if store.count >= Self.maxShots(unified: model.unified) { diag?.gate("maxShots", time: now); return }
         let zi = z.zone.index
         let have = zoneShots[zi] ?? 0
         // Ön yay (±60°): "önce yüz" aşamasında sık çekilir, aşama bitince yalnız az çekilmiş dilim
         // ikiye tamamlanır. Aşama sürerken yanlar/arka çekilmez (operatör önde kalır).
         let s = z.zone.sector, n = HeadScanGeometry.sectors
         let front = s <= 2 || s >= n - 2
-        if facePhase && (!front || now - scanStart < Self.faceSettleSeconds) { return }
+        if facePhase && (!front || now - scanStart < Self.faceSettleSeconds) {
+            diag?.gate(front ? "faceSettle" : "facePhaseNotFront", time: now); return
+        }
         let limit = !model.unified ? 4 : (facePhase ? 4 : (front ? 2 : 4))
-        guard have < limit else { return }
+        guard have < limit else { diag?.gate("zoneFull", time: now); return }
         let interval: TimeInterval = facePhase ? (have == 0 ? 0.3 : 0.45) : (have == 0 ? 0.5 : 1.0)
-        guard now - lastShotTime >= interval else { return }
-        if let lp = lastShotPos, simd_distance(lp, pos(T)) < (facePhase ? 0.02 : 0.03) { return }
+        guard now - lastShotTime >= interval else { diag?.gate("interval", time: now); return }
+        if let lp = lastShotPos, simd_distance(lp, pos(T)) < (facePhase ? 0.02 : 0.03) {
+            diag?.gate("tooNearLastShot", time: now); return
+        }
+        diag?.gate("capture", time: now)
         if facePhase && faceStart == nil { faceStart = now }
         capture(frame, zone: zi, anchor: anchor)
     }
@@ -795,6 +909,17 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         let KD = Self.intrinsics(frame.camera, toWidth: dm.width, height: dm.height)
         let depthPose = frame.camera.transform
         let depthTime = frame.timestamp
+        // Tanı: ham derinlik + güven (eşiksiz) ve normal karenin bilgileri. Kapalıyken atlanır.
+        let diag = model.diag
+        var diagRow: [String: Any] = [:]
+        if let diag {
+            Self.diagSaveRawDepth(sd, id: id, diag: diag)
+            diagRow = ["id": id, "zone": zone, "facePhase": facePhase, "depthTime": depthTime,
+                       "T_depth": ScanDiagnostics.floats(depthPose),
+                       "depthSize": [dm.width, dm.height], "depthIntrinsics": [KD.fx, KD.fy, KD.cx, KD.cy],
+                       "tracking": "\(frame.camera.trackingState)", "speed": speed, "angSpeed": angSpeed,
+                       "hiResRequested": usedHiResFormat, "orientation": "sensorNative"]
+        }
 
         let finishWith: (ARFrame) -> Void = { [weak self] imgFrame in
             guard let self else { return }
@@ -816,6 +941,20 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
                                     cameraToWorld: HeadShotMeta.flatten(imgFrame.camera.transform),
                                     gravity: [g.x, g.y, g.z], depthAligned: aligned)
             let pixels = imgFrame.capturedImage
+            if diag != nil {
+                diagRow["rgbTime"] = imgFrame.timestamp
+                diagRow["deltaMs"] = (imgFrame.timestamp - depthTime) * 1000
+                diagRow["aligned"] = aligned
+                diagRow["hiResFrame"] = imgFrame !== frame
+                diagRow["sensorSize"] = [Double(res.width), Double(res.height)]
+                diagRow["imageSize"] = [outW, outH]
+                diagRow["rgbIntrinsics"] = [meta.fx, meta.fy, meta.cx, meta.cy]
+                diagRow["T_rgb"] = ScanDiagnostics.floats(imgFrame.camera.transform)
+                diagRow["T_used"] = aligned ? "depth" : "rgb"
+                diagRow["gravity"] = meta.gravity
+                diagRow["exposureDuration"] = imgFrame.camera.exposureDuration
+                diagRow["exposureOffset"] = imgFrame.camera.exposureOffset
+            }
             self.encodeQueue.async {
                 var mask: [UInt8] = []
                 if !unified {
@@ -842,6 +981,7 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
                 if unified, saved {
                     self.store.addMaskInput(.init(depth: dm, intrinsics: KD, cameraToWorld: depthPose), id: id)
                 }
+                if let diag { diagRow["saved"] = saved; diag.recordFrame(diagRow) }
                 DispatchQueue.main.async {
                     self.inFlight = false
                     guard saved else { return }
@@ -893,7 +1033,8 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
     /// Maske güvenilmezse (neredeyse boş ya da karenin çoğu) nil döner; o kare karartılmaz.
     static func backgroundDarkened(_ image: CIImage, gravity: SIMD3<Double>? = nil,
                                    context: CIContext? = nil, depth dm: DepthMap, intrinsics K: PinholeIntrinsics,
-                                   cameraToWorld T: simd_float4x4, anchor: HeadAnchor) -> (image: CIImage, ai: Bool)? {
+                                   cameraToWorld T: simd_float4x4, anchor: HeadAnchor,
+                                   report: ((String, Double, [UInt8], Int, Int) -> Void)? = nil) -> (image: CIImage, ai: Bool)? {
         let w = dm.width, h = dm.height
         var mask: [UInt8] = []
         var ai = false
@@ -931,6 +1072,8 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         }
         let kept = mask.reduce(0) { $0 + ($1 != 0 ? 1 : 0) }
         let frac = Float(kept) / Float(max(1, mask.count))
+        // Tanı: maske türü + örtülen oran (aralık dışıysa "…-rejected": o kare karartılmaz)
+        report?((ai ? "ai" : "depth") + (frac > 0.03 && frac < 0.85 ? "" : "-rejected"), Double(frac), mask, w, h)
         guard frac > 0.03, frac < 0.85 else { return nil }
         guard let provider = CGDataProvider(data: Data(mask) as CFData),
               let cg = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8,
@@ -990,6 +1133,35 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         let K = cam.intrinsics
         let base = PinholeIntrinsics(fx: K.columns.0.x, fy: K.columns.1.y, cx: K.columns.2.x, cy: K.columns.2.y)
         return base.scaled(Float(w) / Float(cam.imageResolution.width), Float(h) / Float(cam.imageResolution.height))
+    }
+
+    /// Tanı: ham derinlik (güven eşiği uygulanmadan) + güven haritası kopyası → paket.
+    static func diagSaveRawDepth(_ d: ARDepthData, id: Int, diag: ScanDiagnostics) {
+        let pb = d.depthMap
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), row = CVPixelBufferGetBytesPerRow(pb)
+        guard let base = CVPixelBufferGetBaseAddress(pb) else { return }
+        var depth = [Float](repeating: 0, count: w * h)
+        for y in 0..<h {
+            let src = (base + y * row).assumingMemoryBound(to: Float32.self)
+            for x in 0..<w { depth[y * w + x] = src[x] }
+        }
+        var conf: [UInt8]?
+        if let c = d.confidenceMap {
+            CVPixelBufferLockBaseAddress(c, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(c, .readOnly) }
+            if let cb = CVPixelBufferGetBaseAddress(c) {
+                let cw = CVPixelBufferGetWidth(c), ch = CVPixelBufferGetHeight(c), cr = CVPixelBufferGetBytesPerRow(c)
+                var out = [UInt8](repeating: 0, count: cw * ch)
+                for y in 0..<ch {
+                    let src = (cb + y * cr).assumingMemoryBound(to: UInt8.self)
+                    for x in 0..<cw { out[y * cw + x] = src[x] }
+                }
+                conf = out
+            }
+        }
+        diag.saveDepth(id: id, width: w, height: h, depth: depth, confidence: conf)
     }
 
     /// LiDAR derinliğini kopyalar; düşük güvenli pikseller 0 (geçersiz).
