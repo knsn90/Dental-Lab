@@ -37,8 +37,8 @@ struct ScanFocus {
     }
 }
 
-#if os(iOS)
-@available(iOS 17.0, *)
+#if os(iOS) || os(macOS)
+@available(iOS 17.0, macOS 14.0, *)
 enum ScanRecon {
     enum Outcome { case done, failed(Error?), streamEnded }
     enum Kind { case poses, model }

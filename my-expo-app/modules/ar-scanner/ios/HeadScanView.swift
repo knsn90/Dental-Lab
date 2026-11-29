@@ -4,6 +4,7 @@ import SceneKit
 import RealityKit
 import CoreImage
 import UIKit
+import Vision
 
 // Tam kafa (360°) taraması — arka kamera + LiDAR, ikinci kişi hastanın etrafında döner.
 //
@@ -16,7 +17,7 @@ import UIKit
 @available(iOS 17.0, *)
 final class HeadScanModel: ObservableObject {
     enum Phase { case aiming, scanning }
-    enum Hint { case aim, aimFailed, walk, tracking, notInView, tooClose, tooFar, tooFast, needLow, needHigh, ready, faceDone }
+    enum Hint { case aim, aimFailed, walk, tracking, notInView, tooClose, tooFar, tooFast, needLow, needHigh, ready, faceDone, faceFirst }
 
     @Published var phase: Phase = .aiming
     @Published var hint: Hint = .aim
@@ -32,6 +33,9 @@ final class HeadScanModel: ObservableObject {
 
     var anchor: HeadAnchor?
     var startRequested = false
+    /// "Önce yüz" aşamasında çekilen kare sayısı ve süresi (tanı kaydı için)
+    var faceShots = 0
+    var faceSeconds: Double = 0
     let store: HeadSampleStore
     /// Birleşik tarama: yüz ve tam kafa tek akışta. Kareler tam çözünürlükte diske yazılır,
     /// ön yay dolunca "yüz olarak" bitirilebilir, devam edilirse tam kafa olur.
@@ -224,6 +228,7 @@ struct HeadScanView: View {
         case .needHigh: return text.needHigh
         case .ready: return text.ready
         case .faceDone: return text.faceDone
+        case .faceFirst: return text.faceFirst
         }
     }
 
@@ -364,10 +369,16 @@ struct HeadScanView: View {
     private func finishUnified(store: HeadSampleStore, metas: [HeadShotMeta], anchor: HeadAnchor) {
         let outputDir = dirs.outputDir, usdz = dirs.outputUSDZ, checkpoint = dirs.checkpoint
         let noModel = text.noModel
-        var info: [String: Any] = ["mode": "unified", "shots": metas.count]
+        var info: [String: Any] = ["mode": "unified", "shots": metas.count,
+                                   "faceShots": model.faceShots, "faceSeconds": model.faceSeconds]
         Task { @MainActor in
             // Karartılmış kareler hemen hemen eksiksizse önce onlarla denenir; konum çözümü
             // tutmazsa özgün karelere dönülür (eski davranış).
+            await Task.detached(priority: .userInitiated) {
+                HeadScanFinalizer.darkenAll(store: store, metas: metas, anchor: anchor) { f in
+                    Task { @MainActor in stage = .reconstructing(f * 0.08) }
+                }
+            }.value
             var masked = metas.count > 0 && store.maskedCount * 10 >= metas.count * 9
             let maskedCheckpoint = checkpoint.deletingLastPathComponent()
                 .appendingPathComponent("SnapshotsMasked", isDirectory: true)
@@ -398,9 +409,10 @@ struct HeadScanView: View {
                     return (poses, poses.isEmpty ? "none" : "index")
                 }
                 info["maskedShots"] = store.maskedCount
+                info["aiMaskShots"] = store.aiMaskedCount
                 var session = try makeSession()
                 var first = await ScanRecon.run(session, [.poses], alive: { true }) { _, f in
-                    stage = .reconstructing(f * 0.15)
+                    stage = .reconstructing(0.08 + f * 0.07)
                 }
                 var solved = mapped(first.poses)
                 if masked {
@@ -412,7 +424,7 @@ struct HeadScanView: View {
                         masked = false
                         session = try makeSession()
                         first = await ScanRecon.run(session, [.poses], alive: { true }) { _, f in
-                            stage = .reconstructing(f * 0.15)
+                            stage = .reconstructing(0.08 + f * 0.07)
                         }
                         solved = mapped(first.poses)
                     }
@@ -425,7 +437,7 @@ struct HeadScanView: View {
                 // Kutu: önce ARKit uyumu (kafanın gerçek yeri ve metrik boyutu); uyum tutmazsa
                 // kameraların baktığı ortak nokta.
                 var geometry: PhotogrammetrySession.Request.Geometry?
-                if let g = HeadScanFinalizer.headBox(poses: poses, metas: metas, anchor: anchor) {
+                if let g = HeadScanFinalizer.headBox(poses: poses, metas: metas, anchor: anchor, followHead: true) {
                     geometry = g; info["box"] = "arkit"
                 } else if let focus = ScanRecon.focus(first.poses) {
                     geometry = ScanRecon.box(center: focus.center, half: focus.meanDistance * 0.5)
@@ -454,12 +466,18 @@ struct HeadScanView: View {
 
                 let done = await Task.detached(priority: .userInitiated) {
                     HeadScanFinalizer.finalize(outputDir: outputDir, usdz: usdz, poses: poses,
-                                               metas: metas, anchor: anchor)
+                                               metas: metas, anchor: anchor, followHead: true)
                 }.value
                 info.merge(done.info) { _, new in new }
                 ScanRecon.writeInfo(info, to: outputDir)
-                if let url = done.url { stage = .preview(url) }
-                else {
+                if let url = done.url {
+                    // Yüksek detay girdisi: Mac'teki işçi aynı kareleri yeniden kurar (bkz. HeadScanHDInput)
+                    var hd = HeadScanHDInput(masked: masked, anchor: anchor, metas: metas,
+                                             photosDir: (masked ? store.maskedDir : store.dir).path)
+                    hd.setFrame(done.frame)
+                    hd.write(to: outputDir)
+                    stage = .preview(url)
+                } else {
                     stage = .failed(noModel)
                     onFinish(.failure(NSError(domain: "ArScanner", code: -2,
                                               userInfo: [NSLocalizedDescriptionKey: noModel])))
@@ -471,72 +489,31 @@ struct HeadScanView: View {
     }
 }
 
-// MARK: - Model sonrası (arka plan)
+// MARK: - Model sonrası (arka plan) — çekirdek: Exporters/HeadScanFinalizer.swift
 
 @available(iOS 17.0, *)
-enum HeadScanFinalizer {
-    /// Kafa çerçevesine taşı + kes → USDZ (metre) → OBJ mm. Dönüş: önizleme URL'i.
-    /// ARKit kamera konumlarıyla model kurucunun konumları arasındaki benzerlik (model → dünya).
-    private static func fit(poses: [Int: PhotogrammetrySession.Pose], metas: [HeadShotMeta])
-        -> (sim: Similarity, medianError: Float)? {
-        var ms: [SIMD3<Float>] = [], ws: [SIMD3<Float>] = []
-        let byId = Dictionary(metas.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        for (id, p) in poses.sorted(by: { $0.key < $1.key }) {
-            if let m = byId[id] { ms.append(p.translation); ws.append(m.cameraCenter) }
-        }
-        guard let f = HeadMeshPostProcess.robustFit(model: ms, world: ws),
-              f.medianError < 0.03, f.sim.scale > 0.2, f.sim.scale < 5 else { return nil }
-        return (f.sim, f.medianError)
-    }
-
-    /// Model kurucunun kendi biriminde, kafanın çevresindeki kutu (baş + boyun, ~68 cm küp).
-    static func headBox(poses: [Int: PhotogrammetrySession.Pose], metas: [HeadShotMeta],
-                        anchor: HeadAnchor) -> PhotogrammetrySession.Request.Geometry? {
-        guard let f = fit(poses: poses, metas: metas) else { return nil }
-        // Telefonda model en çok ~25 bin üçgenle kurulur; kutu ne kadar darsa başa o kadar ayrıntı düşer.
-        // 42 cm küpte omuzlar ve yaka da kuruluyor, kırpınca başa 10,8 bin üçgen kalıyordu (2026-11-16).
-        // Kutu artık BAŞIN biçiminde ve yönünde: kafa çerçevesinde sağ-sol ±15, ön-arka ±17 cm,
-        // dikey −20…+19 cm (çapa birkaç cm sapabildiği için pay bırakılır; boynun üstü içeride,
-        // omuzlar dışarıda). Model kurucu eksen-hizalı kutu istediğinden, bu kutunun 8 köşesi
-        // model uzayına taşınıp onları saran kutu verilir.
-        let toHead = HeadMeshPostProcess.worldToHead(anchor: anchor)   // p_kafa = R p_dünya + t
-        let lo = SIMD3<Float>(-0.15, -0.20, -0.17), hi = SIMD3<Float>(0.15, 0.19, 0.17)
-        var corners: [SIMD3<Float>] = []
-        for i in 0..<8 {
-            let h = SIMD3<Float>(i & 1 == 0 ? lo.x : hi.x, i & 2 == 0 ? lo.y : hi.y, i & 4 == 0 ? lo.z : hi.z)
-            let w = toHead.rotation.transpose * (h - toHead.translation)          // kafa → dünya
-            corners.append((f.sim.rotation.transpose * (w - f.sim.translation)) / f.sim.scale)  // dünya → model
-        }
-        return ScanRecon.box(enclosing: corners)
-    }
-
-    static func finalize(outputDir: URL, usdz: URL, poses: [Int: PhotogrammetrySession.Pose],
-                         metas: [HeadShotMeta], anchor: HeadAnchor) -> (url: URL?, info: [String: Any]) {
-        var info: [String: Any] = ["posesMapped": poses.count]
-        let items = (try? FileManager.default.contentsOfDirectory(at: outputDir, includingPropertiesForKeys: nil)) ?? []
-        guard let obj = items.first(where: { $0.pathExtension.lowercased() == "obj" }) else { return (nil, info) }
-        info["modelRaw"] = ScanRecon.objStats(obj)
-
-        var aligned = false
-        do {
-            if let f = fit(poses: poses, metas: metas) {
-                info["fitScale"] = Double(f.sim.scale); info["fitMedianError"] = Double(f.medianError)
-                let toHead = HeadMeshPostProcess.compose(HeadMeshPostProcess.worldToHead(anchor: anchor), after: f.sim)
-                let r = try HeadMeshPostProcess.transformOBJ(at: obj, toHead: toHead, crop: true, unitScale: 1)
-                info["centerShift"] = [r.centerShift.x, r.centerShift.y, r.centerShift.z].map { Double($0) }
-                info["facesAfterCrop"] = r.faceCountOut
-                aligned = true
+extension HeadScanFinalizer {
+    /// Bütün karelerin arka planı karartılmış kopyalarını üretir (tarama bittikten sonra, arka planda).
+    static func darkenAll(store: HeadSampleStore, metas: [HeadShotMeta], anchor: HeadAnchor,
+                          progress: @escaping (Double) -> Void) {
+        let context = CIContext(options: [.cacheIntermediates: false])
+        guard let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+        for (i, meta) in metas.enumerated() {
+            autoreleasepool {
+                guard let input = store.maskInput(id: meta.id),
+                      let image = CIImage(contentsOf: store.photoURL(id: meta.id)) else { return }
+                let g = meta.gravity.count >= 3 ? SIMD3<Double>(meta.gravity[0], meta.gravity[1], meta.gravity[2]) : nil
+                guard let dark = HeadScanController.backgroundDarkened(
+                        image, gravity: g, context: context, depth: input.depth, intrinsics: input.intrinsics,
+                        cameraToWorld: input.cameraToWorld, anchor: anchor),
+                      let jpeg = context.jpegRepresentation(
+                        of: dark.image.settingProperties(HeadSampleStore.exifMetadata(meta)), colorSpace: srgb,
+                        options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9])
+                else { return }
+                try? store.saveMaskedPhoto(jpeg: jpeg, meta: meta, ai: dark.ai)
             }
-        } catch { aligned = false }
-        info["aligned"] = aligned
-
-        // USDZ metre biriminde (AR Quick Look gerçek boyut), OBJ/STL mm (diş CAD standardı)
-        try? FileManager.default.removeItem(at: usdz)
-        try? USDZExporter.export(objURL: obj, to: usdz)
-        _ = try? HeadMeshPostProcess.transformOBJ(at: obj, toHead: .identity, crop: false,
-                                                  unitScale: aligned ? 1000 : 1)
-        info["model"] = ScanRecon.objStats(obj)
-        return (FileManager.default.fileExists(atPath: usdz.path) ? usdz : obj, info)
+            progress(Double(i + 1) / Double(max(1, metas.count)))
+        }
     }
 }
 
@@ -637,6 +614,16 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
     private var speed: Float = 0
     private var angSpeed: Float = 0
     private var lastHintChange: TimeInterval = 0
+    /// "Önce yüz" aşaması (birleşik tarama): yüzün ön yayı taramanın başında, kısa sürede ve sık
+    /// çekilir; kişi o birkaç saniye kıpırdamadan durur. Sonra ön yay bir daha çekilmez → yüzün
+    /// bütün kareleri aynı kısa andan gelir (canlı kişide ifade/baş hareketi yüzü karıştırıyordu).
+    private var facePhase = false
+    private var faceStart: TimeInterval?
+    /// Başlat'a basıldıktan sonra ilk kareye kadar bekleme: uyarı okunur, hasta donup kalır.
+    private var scanStart: TimeInterval = 0
+    static let faceSettleSeconds: TimeInterval = 2.0
+    static let facePhaseSeconds: TimeInterval = 25
+    static let facePhaseMaxShots = 30
 
     init(model: HeadScanModel, store: HeadSampleStore, onError: @escaping () -> Void) {
         self.model = model; self.store = store; self.onError = onError
@@ -719,7 +706,9 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         }
         model.anchor = a
         model.phase = .scanning
-        setHint(.walk, force: true)
+        facePhase = model.unified
+        scanStart = frame.timestamp
+        setHint(facePhase ? .faceFirst : .walk, force: true)
         sound.start()
     }
 
@@ -731,6 +720,7 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         let cm = Int((z.distance * 100 / 5).rounded()) * 5
         if model.distanceCM != cm { model.distanceCM = cm }
 
+        if facePhase, let t0 = faceStart, now - t0 > Self.facePhaseSeconds { endFacePhase(now) }
         let hint: HeadScanModel.Hint
         var ok = false
         if case .normal = frame.camera.trackingState {
@@ -749,18 +739,31 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
         guard ok, !inFlight, store.count < Self.maxShots(unified: model.unified) else { return }
         let zi = z.zone.index
         let have = zoneShots[zi] ?? 0
-        // Yüzün önü alt ve üst turlarda yalnız birer kez çekilir: aynı yüz farklı anlarda ne kadar
-        // çok çekilirse (ifade, göz kırpma) canlı kişide o kadar karışır. Göz hizası tam çekilir.
+        // Ön yay (±60°): "önce yüz" aşamasında sık çekilir, aşama bitince yalnız az çekilmiş dilim
+        // ikiye tamamlanır. Aşama sürerken yanlar/arka çekilmez (operatör önde kalır).
         let s = z.zone.sector, n = HeadScanGeometry.sectors
-        let frontRepeat = model.unified && z.zone.band != .mid && (s <= 1 || s >= n - 1)
-        guard have < (frontRepeat ? 1 : 4) else { return }
-        let interval: TimeInterval = have == 0 ? 0.5 : 1.0
+        let front = s <= 2 || s >= n - 2
+        if facePhase && (!front || now - scanStart < Self.faceSettleSeconds) { return }
+        let limit = !model.unified ? 4 : (facePhase ? 4 : (front ? 2 : 4))
+        guard have < limit else { return }
+        let interval: TimeInterval = facePhase ? (have == 0 ? 0.3 : 0.45) : (have == 0 ? 0.5 : 1.0)
         guard now - lastShotTime >= interval else { return }
-        if let lp = lastShotPos, simd_distance(lp, pos(T)) < 0.03 { return }
+        if let lp = lastShotPos, simd_distance(lp, pos(T)) < (facePhase ? 0.02 : 0.03) { return }
+        if facePhase && faceStart == nil { faceStart = now }
         capture(frame, zone: zi, anchor: anchor)
     }
 
+    /// "Önce yüz" aşamasını kapatır (ön yay doldu, kare sınırı ya da süre).
+    private func endFacePhase(_ now: TimeInterval) {
+        guard facePhase else { return }
+        facePhase = false
+        model.faceSeconds = faceStart.map { now - $0 } ?? 0
+        sound.chime()
+        setHint(guidance(), force: true)
+    }
+
     private func guidance() -> HeadScanModel.Hint {
+        if facePhase { return .faceFirst }
         if model.enough { return .ready }
         if model.faceReady { return .faceDone }
         let mid = model.count(.mid), low = model.count(.low), high = model.count(.high)
@@ -835,18 +838,22 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
                         ? (try? self.store.savePhoto(jpeg: jpeg, meta: meta)) != nil
                         : (try? self.store.save(jpeg: jpeg, depth: dm, mask: mask, meta: meta)) != nil
                 }
-                // Birleşik tarama: arka planı karartılmış ikinci kopya (bkz. HeadSampleStore.maskedDir)
-                if unified, saved,
-                   let dark = Self.backgroundDarkened(ci, depth: dm, intrinsics: KD, cameraToWorld: depthPose, anchor: anchor),
-                   let mj = self.ciContext.jpegRepresentation(
-                       of: dark.settingProperties(HeadSampleStore.exifMetadata(meta)), colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9]) {
-                    try? self.store.saveMaskedPhoto(jpeg: mj, meta: meta)
+                // Birleşik tarama: karartılmış kopya tarama bitince üretilir (bkz. HeadScanFinalizer.darkenAll)
+                if unified, saved {
+                    self.store.addMaskInput(.init(depth: dm, intrinsics: KD, cameraToWorld: depthPose), id: id)
                 }
                 DispatchQueue.main.async {
                     self.inFlight = false
                     guard saved else { return }
                     self.zoneShots[zone, default: 0] += 1
+                    if self.facePhase {
+                        self.model.faceShots += 1
+                        let n = HeadScanGeometry.sectors, mid = HeadScanGeometry.Band.mid.rawValue * n
+                        let arcFull = [0, 1, 2, n - 1, n - 2].allSatisfy { (self.zoneShots[mid + $0] ?? 0) >= 3 }
+                        if arcFull || self.model.faceShots >= Self.facePhaseMaxShots {
+                            self.endFacePhase(CACurrentMediaTime())
+                        }
+                    }
                     self.lastShotPos = SIMD3<Float>(meta.cameraCenter)
                     let hadFace = self.model.faceReady, hadAll = self.model.enough
                     self.model.shots = self.store.count
@@ -884,27 +891,86 @@ final class HeadScanController: UIViewController, ARSessionDelegate {
     /// Karenin baş + boyun dışını siyaha boyar. Maske LiDAR derinliğinden gelir (derinliği olmayan
     /// piksel korunur), bolca genişletilir ve kenarı yumuşatılır → saç ucu kesilmez.
     /// Maske güvenilmezse (neredeyse boş ya da karenin çoğu) nil döner; o kare karartılmaz.
-    static func backgroundDarkened(_ image: CIImage, depth dm: DepthMap, intrinsics K: PinholeIntrinsics,
-                                   cameraToWorld T: simd_float4x4, anchor: HeadAnchor) -> CIImage? {
-        var mask = HeadScanGeometry.objectMask(depth: dm, intrinsics: K, cameraToWorld: T, anchor: anchor)
-        mask = HeadScanGeometry.dilate(mask, width: dm.width, height: dm.height, radius: 5)
+    static func backgroundDarkened(_ image: CIImage, gravity: SIMD3<Double>? = nil,
+                                   context: CIContext? = nil, depth dm: DepthMap, intrinsics K: PinholeIntrinsics,
+                                   cameraToWorld T: simd_float4x4, anchor: HeadAnchor) -> (image: CIImage, ai: Bool)? {
+        let w = dm.width, h = dm.height
+        var mask: [UInt8] = []
+        var ai = false
+        // 1) Yapay zekâ kişi maskesi (Vision): başı karede kendisi bulur → baş oynasa da, saç
+        //    LiDAR'a dönmese de doğru keser. Odada sabit küre maskesi baş 5–6 cm kayınca tepeyi
+        //    siyaha boyuyordu (2026-11-20). Güvenlik: maske, çapanın çevresindeki baş çekirdeğini
+        //    (derinliği okunan, merkeze 12 cm'den yakın pikseller) en az %60 örtmeli; örtmüyorsa
+        //    (kişi bulunamadı, yanlış yön) eski derinlik maskesine dönülür.
+        if let gravity, let context,
+           let seg = personMask(image: image, gravity: gravity, width: w, height: h, context: context) {
+            var core = 0, hit = 0
+            for y in 0..<h {
+                for x in 0..<w {
+                    let d = dm.at(x, y)
+                    guard d > 0 else { continue }
+                    let p = HeadScanGeometry.xyz(T * SIMD4<Float>(K.unproject(u: Float(x) + 0.5, v: Float(y) + 0.5, depth: d), 1))
+                    if simd_distance(p, anchor.center) < 0.12 { core += 1; if seg[y * w + x] > 100 { hit += 1 } }
+                }
+            }
+            if core > 150, hit * 10 >= core * 6 {
+                // Kişinin yalnız başa yakın bölümü: geniş derinlik bölgesi (baş 9 cm oynasa da içinde)
+                var region = HeadScanGeometry.objectMask(depth: dm, intrinsics: K, cameraToWorld: T, anchor: anchor,
+                                                         headRadius: 0.26, neckRadius: 0.22, neckBelow: 0.34)
+                region = HeadScanGeometry.dilate(region, width: w, height: h, radius: 4)
+                mask = [UInt8](repeating: 0, count: w * h)
+                for i in 0..<(w * h) where seg[i] > 100 && region[i] != 0 { mask[i] = 255 }
+                mask = HeadScanGeometry.dilate(mask, width: w, height: h, radius: 2)
+                ai = true
+            }
+        }
+        // 2) Yedek: derinlikten küre + boyun silindiri
+        if !ai {
+            mask = HeadScanGeometry.objectMask(depth: dm, intrinsics: K, cameraToWorld: T, anchor: anchor)
+            mask = HeadScanGeometry.dilate(mask, width: w, height: h, radius: 5)
+        }
         let kept = mask.reduce(0) { $0 + ($1 != 0 ? 1 : 0) }
         let frac = Float(kept) / Float(max(1, mask.count))
         guard frac > 0.03, frac < 0.85 else { return nil }
         guard let provider = CGDataProvider(data: Data(mask) as CFData),
-              let cg = CGImage(width: dm.width, height: dm.height, bitsPerComponent: 8, bitsPerPixel: 8,
-                               bytesPerRow: dm.width, space: CGColorSpaceCreateDeviceGray(),
+              let cg = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8,
+                               bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
                                provider: provider, decode: nil, shouldInterpolate: true,
                                intent: .defaultIntent) else { return nil }
         let ext = image.extent
         let m = CIImage(cgImage: cg)
-            .transformed(by: CGAffineTransform(scaleX: ext.width / CGFloat(dm.width), y: ext.height / CGFloat(dm.height)))
+            .transformed(by: CGAffineTransform(scaleX: ext.width / CGFloat(w), y: ext.height / CGFloat(h)))
             .transformed(by: CGAffineTransform(translationX: ext.minX, y: ext.minY))
         let black = CIImage(color: .black).cropped(to: ext)
-        return image.applyingFilter("CIBlendWithMask",
-                                    parameters: [kCIInputBackgroundImageKey: black, kCIInputMaskImageKey: m])
+        let out = image.applyingFilter("CIBlendWithMask",
+                                       parameters: [kCIInputBackgroundImageKey: black, kCIInputMaskImageKey: m])
             .cropped(to: ext)
+        return (out, ai)
+    }
+
+    /// Vision kişi bölütleme → `width`×`height` (derinlik çözünürlüğü) 0…255 maske, üst satır önce.
+    /// Kamera karesi sensör yönündedir (yatay); modelin kişiyi dik görmesi için yön yerçekiminden verilir.
+    static func personMask(image: CIImage, gravity g: SIMD3<Double>, width w: Int, height h: Int,
+                           context: CIContext) -> [UInt8]? {
+        let orientation: CGImagePropertyOrientation
+        if abs(g.y) >= abs(g.x) { orientation = g.y <= 0 ? .right : .left }      // dik / baş aşağı
+        else { orientation = g.x <= 0 ? .up : .down }                           // yatay
+        let request = VNGeneratePersonSegmentationRequest()
+        request.qualityLevel = .balanced
+        request.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        let handler = VNImageRequestHandler(ciImage: image, orientation: orientation, options: [:])
+        guard (try? handler.perform([request])) != nil, let buf = request.results?.first?.pixelBuffer else { return nil }
+        let src = CIImage(cvPixelBuffer: buf)
+        guard src.extent.width > 0, src.extent.height > 0 else { return nil }
+        let scaled = src.transformed(by: CGAffineTransform(scaleX: CGFloat(w) / src.extent.width,
+                                                           y: CGFloat(h) / src.extent.height))
+        var out = [UInt8](repeating: 0, count: w * h)
+        out.withUnsafeMutableBytes { raw in
+            context.render(scaled, toBitmap: raw.baseAddress!, rowBytes: w,
+                           bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .L8, colorSpace: nil)
+        }
+        return out
     }
 
     private static let shutterSoundRequired: Bool = {

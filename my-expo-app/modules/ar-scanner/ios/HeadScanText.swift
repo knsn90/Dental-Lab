@@ -54,6 +54,12 @@ struct HeadScanText {
              "Gesicht fertig. Jetzt beenden oder für den ganzen Kopf weitergehen.",
              "صورت کامل شد. تمام کنید یا برای کل سر به چرخیدن ادامه دهید.")
     }
+    var faceFirst: String {
+        pick("Önce yüz: önünde kalın, yüzün bir yanından öbür yanına yavaşça geçin. Hasta kıpırdamasın, dudaklar kapalı.",
+             "Face first: stay in front and move slowly from one side of the face to the other. Patient keeps still, lips closed.",
+             "Zuerst das Gesicht: vorne bleiben und langsam von einer Gesichtsseite zur anderen gehen. Patient hält still, Lippen geschlossen.",
+             "اول صورت: جلوی بیمار بمانید و آرام از یک طرف صورت به طرف دیگر بروید. بیمار تکان نخورد، لب‌ها بسته.")
+    }
     var soundOn: String { pick("Sesi aç", "Turn sound on", "Ton einschalten", "روشن کردن صدا") }
     var soundOff: String { pick("Sesi kapat", "Turn sound off", "Ton ausschalten", "خاموش کردن صدا") }
     var colorOn: String { pick("Renkli", "Color", "Farbe", "رنگی") }

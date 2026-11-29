@@ -190,9 +190,11 @@ enum HeadMeshPostProcess {
 
     /// OBJ'yi yerinde dönüştürür: `toHead` (model → kafa, metre) uygular, hacim dışını
     /// keser, köşeleri sıkıştırır, `unitScale` ile çarpar (1000 = mm). vt/mtllib/usemtl korunur.
+    /// `fixedShift` verilirse merkez düzeltmesi ağdan yeniden hesaplanmaz, o değer uygulanır
+    /// (yüksek detay işçisi: telefondaki modelle aynı çerçeve için telefonun bulduğu düzeltme).
     @discardableResult
     static func transformOBJ(at url: URL, toHead: Similarity, crop: Bool = true,
-                             unitScale: Float = 1000) throws -> Result {
+                             unitScale: Float = 1000, fixedShift: SIMD3<Float>? = nil) throws -> Result {
         let text = try String(contentsOf: url, encoding: .utf8)
         var v: [SIMD3<Float>] = []; v.reserveCapacity(60000)
         var vExtra: [Substring] = []     // köşe rengi vb. (x y z'den sonrası)
@@ -237,7 +239,7 @@ enum HeadMeshPostProcess {
         }
 
         var headPts = v.map { toHead.apply($0) }
-        let shift = crop ? refineCenter(headPts) : .zero
+        let shift = crop ? (fixedShift ?? refineCenter(headPts)) : .zero
         if shift != .zero { for i in headPts.indices { headPts[i] -= shift } }
         var keptFaces: [(g: Int, idx: [(Int, Int, Int)])] = []
         keptFaces.reserveCapacity(faces.count)

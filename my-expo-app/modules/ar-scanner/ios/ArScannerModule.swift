@@ -256,6 +256,8 @@ public class ArScannerModule: Module {
                         "usdz": usdzExists ? dirs.outputUSDZ.path : NSNull(),
                         "ply": NSNull(),
                         "debugInfo": Self.infoPath(in: outputDir),
+                        "hdManifest": Self.hdInput(in: outputDir)?.manifest ?? NSNull(),
+                        "hdPhotosDir": Self.hdInput(in: outputDir)?.photosDir ?? NSNull(),
                     ] as [String: Any])
                 case .some(.failure(let err)):
                     promise.reject("E_RECONSTRUCT_FAILED", err.localizedDescription)
@@ -360,6 +362,14 @@ public class ArScannerModule: Module {
     }
 
     /// Taramanın tanı kaydı (varsa). Depolamaya yüklenir, uygulamada görünmez.
+    /// Yüksek detay girdisi (yalnız birleşik taramada yazılır): kayıt dosyası + karelerin klasörü.
+    private static func hdInput(in dir: URL) -> (manifest: String, photosDir: String)? {
+        let url = dir.appendingPathComponent(HeadScanHDInput.fileName)
+        guard let input = HeadScanHDInput.read(from: url), let photos = input.photosDir,
+              FileManager.default.fileExists(atPath: photos) else { return nil }
+        return (url.path, photos)
+    }
+
     private static func infoPath(in dir: URL) -> Any {
         let url = dir.appendingPathComponent("scan_info.json")
         return FileManager.default.fileExists(atPath: url.path) ? url.path : NSNull()
