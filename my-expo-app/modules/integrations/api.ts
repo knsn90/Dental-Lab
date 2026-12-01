@@ -217,7 +217,7 @@ export const OCR_PROVIDERS: ProviderDefinition[] = [
   {
     key:   'anthropic',
     label: 'Claude Vision (Anthropic)',
-    description: 'En doğru OCR — fatura, dekont, kağıt iş emri (Sonnet 4.5 Vision).',
+    description: 'En doğru OCR — fatura, dekont, kağıt iş emri (Sonnet 5.5 Vision).',
     pricing: '$3 / 1M input, $15 / 1M output token',
     website: 'https://console.anthropic.com',
     fields: [
@@ -225,9 +225,9 @@ export const OCR_PROVIDERS: ProviderDefinition[] = [
         placeholder: 'sk-ant-api03-...',
         helpText: 'console.anthropic.com → API Keys. Bu anahtar SADECE Edge Function secrets\'ta saklanmalı; client tarafına asla yazma.' },
       { key: 'model', label: 'Model', type: 'select', options: [
-        { value: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5 (önerilen)' },
-        { value: 'claude-opus-4-1',   label: 'Claude Opus 4.1 (en doğru, pahalı)' },
-        { value: 'claude-haiku-4-5',  label: 'Claude Haiku 4.5 (hızlı, ucuz)' },
+        { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (önerilen)' },
+        { value: 'claude-opus-5-5',   label: 'Claude Opus 5.5 (en doğru, pahalı)' },
+        { value: 'claude-haiku-5-5',  label: 'Claude Haiku 5.5 (hızlı, ucuz)' },
       ]},
     ],
     implemented: true,

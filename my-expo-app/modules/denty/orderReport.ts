@@ -28,7 +28,7 @@ export interface OrderReport {
   created_at: string;
 }
 
-const REPORT_MODEL = 'claude-sonnet-4-5';
+const REPORT_MODEL = 'claude-sonnet-5-5';
 const MAX_MESSAGES = 100;
 
 /** Siparişin son raporu (izleyiciye göre RLS zaten filtreler). */

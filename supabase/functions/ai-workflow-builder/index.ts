@@ -21,7 +21,7 @@ async function callClaude(apiKey: string, prompt: string, maxTokens = 2200): Pro
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-5',
         max_tokens: maxTokens,
         messages: [
           { role: 'user', content: prompt },

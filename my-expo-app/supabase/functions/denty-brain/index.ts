@@ -77,7 +77,12 @@ Deno.serve(async (req: Request) => {
     const system: string = body.system ?? '';
     const messages: unknown[] = body.messages ?? [];
     const tools: unknown[] | undefined = body.tools;
-    const model: string = body.model ?? 'claude-sonnet-4-5';
+    // Model sunucuda sabit: eski istemci sürümleri (App Store) emekli model
+    // kimliği gönderebilir (claude-sonnet-4-5 2026-11-30'da kapandı → 404).
+    // Yalnız güncel aileden kimliklere izin ver; gerisi varsayılana düşer.
+    const DEFAULT_MODEL = 'claude-sonnet-5-5';
+    const ALLOWED_MODELS = new Set(['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5']);
+    const model: string = ALLOWED_MODELS.has(body.model) ? body.model : DEFAULT_MODEL;
     const maxTokens: number = body.max_tokens ?? 1024;
 
     if (!Array.isArray(messages) || messages.length === 0) {
