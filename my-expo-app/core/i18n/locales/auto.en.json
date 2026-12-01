@@ -11326,5 +11326,15 @@
   "En çok 98 teslim noktası olabilir.": "There can be at most 98 drop-off points.",
   "Kurye bu noktaya ulaştı — nokta artık iptal edilemez.": "The courier has reached this point — it can no longer be cancelled.",
   "Sipariş noktaları okunamadı — iptal edip yeniden çağırın.": "Could not read the order stops — cancel and call again.",
-  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "Editing addresses is not supported for multi-stop shipments — cancel the stop and add it again."
+  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "Editing addresses is not supported for multi-stop shipments — cancel the stop and add it again.",
+  "HAZIRLANAN KLİNİK": "PREPARED FOR",
+  "ÜCRETSİZ": "FREE",
+  "REFERANS": "REFERENCE",
+  "KLİNİK FİRMA BİLGİLERİ": "CLINIC COMPANY DETAILS",
+  "ADRES": "ADDRESS",
+  "VERGİ DAİRESİ / NO": "TAX OFFICE / NO",
+  "Sayfa": "Page",
+  "devam": "continued",
+  "Gelişmiş CAD/CAM İş Akışı": "Advanced CAD/CAM Workflow",
+  "Ref": "Ref"
 }

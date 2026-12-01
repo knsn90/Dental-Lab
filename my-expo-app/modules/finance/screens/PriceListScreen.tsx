@@ -56,7 +56,10 @@ import type { Clinic } from '../../clinics/types';
 import { ActivityIndicator } from '../../../core/ui/teethCompat';
 import { CenteredLoader } from '../../../core/ui/CenteredLoader';
 import { navBarMetrics } from '../../../core/ui/mobile/navGlass';
+import { formatAddress } from '../../../core/util/formatAddress';
+import { htmlAttrs } from '../../../core/i18n/printLocale';
 import * as Print from 'expo-print';
+import { buildClinicPriceListHtml, isPagedDoc, type ClinicPdfClinic } from '../clinicPriceListPdf';
 import * as Sharing from 'expo-sharing';
 import { File as FSFile, Paths } from 'expo-file-system';
 import { MobileTableX, MobileTableRowX, MobileTableIconX, useMobileTableText } from '../../../core/ui/MobileTableX';
@@ -890,6 +893,8 @@ function buildPriceListPdfHtml(opts: {
   currency: string;
   /** Klinik bazlı özel fiyat listesi başlığı (varsa) */
   clinicName?: string;
+  /** Klinik kaydı — verilirse (clinicName ile birlikte) klinik özel kart tasarımı basılır. */
+  clinic?: ClinicPdfClinic | null;
   /** Override map: service_id → effective price (varsa fiyat olarak göster) */
   overrides?: Record<string, { customPrice: number | null; discountPercent: number | null; currency?: string | null }>;
   /** ── Tasarım/İçerik özelleştirme (opsiyonel — verilmezse mevcut varsayılan) ── */
@@ -1030,6 +1035,31 @@ function buildPriceListPdfHtml(opts: {
     : usedCcy.size === 1
       ? `FİYAT (${escape(Array.from(usedCcy)[0])})`
       : 'FİYAT';
+
+  // Klinik özel liste → "Dente" kart tasarımı (A4 sayfa bloklu; üç PDF motoru
+  // da aynı görünür). Standart ve boş listeler aşağıdaki eski düzende kalır.
+  if (clinicName && opts.clinic) {
+    return buildClinicPriceListHtml({
+      labName, labLogoUrl,
+      clinic: opts.clinic,
+      groups: ordered.map(cat => ({ category: cat, services: grouped[cat] ?? [] })),
+      showPrices,
+      docCurrency: docCcy,
+      usedCurrencies: !showPrices ? [currency] : Array.from(usedCcy),
+      overrides,
+      accent,
+      accentSoft: opts.accentSoft,
+      title: customTitle,
+      subtitle: customSubtitle,
+      eyebrow: customEyebrow,
+      footerText: customFooter,
+      blankNote,
+      hideUnit,
+      t: autoT,
+      locale: localeTag(),
+      htmlAttrs: htmlAttrs(),
+    });
+  }
 
   const sectionLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const sections = ordered.map((cat, idx) => {
@@ -2873,7 +2903,7 @@ function CustomTab({ initialClinicId, onExit }: {
         services={services}
         dynamicCategories={clinicCategories}
         labId={(profile as any)?.lab_id ?? null}
-        clinicName={selectedClinic?.name}
+        clinic={selectedClinic}
         overrides={overrideMap}
         defaultCurrency="TRY"
       />
@@ -3508,7 +3538,7 @@ const PRICE_LIST_BLANKNOTE_DEFAULT = 'Tüm fiyat alanları klinik bazlı özel f
 
 function PriceListBuilderModal({
   visible, pricedMode, onClose, services, dynamicCategories, labId,
-  clinicName, overrides, defaultCurrency,
+  clinic, overrides, defaultCurrency,
 }: {
   visible: boolean;
   pricedMode: boolean;
@@ -3516,13 +3546,14 @@ function PriceListBuilderModal({
   services: LabService[];
   dynamicCategories: string[];
   labId: string | null;
-  /** Klinik özel liste modu — verilirse başlık klinik teklifi olur. */
-  clinicName?: string;
+  /** Klinik özel liste modu — verilirse belge klinik teklifi (Dente kart tasarımı) olur. */
+  clinic?: Clinic | null;
   /** service_id → effective price override (klinik özel fiyatlar). */
   overrides?: Record<string, { customPrice: number | null; discountPercent: number | null; currency?: string | null }>;
   /** Para birimi varsayılanı (klinik listeleri için TRY). */
   defaultCurrency?: string;
 }) {
+  const clinicName = clinic?.name || undefined;
   // Klinik listeleri ayrı config anahtarında saklanır (genel listeyle karışmasın)
   const storageKey = `priceListConfig:${clinicName ? 'clinic:' : ''}${labId ?? 'default'}`;
   const loadStored = (): any => {
@@ -3612,6 +3643,11 @@ function PriceListBuilderModal({
       showPrices,
       currency,
       clinicName: activeClinicName,
+      clinic: activeClinicName && clinic ? {
+        // Adres bazı kayıtlarda JSON string → okunur tek satır (ham "{...}" basılmasın)
+        name: clinic.name, address: formatAddress(clinic.address), phone: clinic.phone,
+        vkn: clinic.vkn, tax_office: clinic.tax_office,
+      } : null,
       overrides: activeOverrides,
       accent: palette.accent,
       accentSoft: palette.accentSoft,
@@ -3645,9 +3681,12 @@ function PriceListBuilderModal({
   const nativeSharePdf = async () => {
     // iOS baskı motoru şablondaki @page kenarlarını uygulamıyor → içerik sayfa
     // kenarına dayanıyordu. Aynı ölçü (16mm × 14mm ≈ 45pt × 40pt) burada verilir.
+    // Klinik özel tasarım kendi A4 sayfalarını (kenarları dahil) çizer → kenar 0.
+    const html = buildHtml();
+    const paged = isPagedDoc(html);
     const { uri } = await Print.printToFileAsync({
-      html: buildHtml(), width: 595, height: 842,
-      margins: { top: 45, bottom: 45, left: 40, right: 40 },
+      html, width: 595, height: 842,
+      margins: paged ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 45, bottom: 45, left: 40, right: 40 },
     });
     let shareUri = uri;
     try {
@@ -3694,6 +3733,8 @@ function PriceListBuilderModal({
    * ortadan kesilmez. Ölçüler @page ile aynı: A4, 16mm × 14mm kenar, 182mm içerik.
    */
   const buildWebPdfFile = async (): Promise<File> => {
+    const html = buildHtml();
+    if (isPagedDoc(html)) return buildPagedWebPdfFile(html);
     const CONTENT_W = 688;                        // 182mm @ 96dpi = .doc max-width
     const PAGE_H = Math.floor(CONTENT_W * 265 / 182); // 297 − 2×16mm dikey içerik
     const iframe = document.createElement('iframe');
@@ -3701,7 +3742,7 @@ function PriceListBuilderModal({
     document.body.appendChild(iframe);
     try {
       const doc = iframe.contentDocument!;
-      doc.open(); doc.write(buildHtml()); doc.close();
+      doc.open(); doc.write(html); doc.close();
       await new Promise<void>((resolve) => {
         const imgs = Array.from(doc.images);
         if (imgs.length === 0) return resolve();
@@ -3769,6 +3810,54 @@ function PriceListBuilderModal({
       }
       const name = `${docBaseName()}.pdf`;
       return new File([pdf.output('blob')], name, { type: 'application/pdf' });
+    } finally {
+      try { document.body.removeChild(iframe); } catch {}
+    }
+  };
+
+  /**
+   * Web (dar ekran / PWA) — sayfa bloklu belge (klinik özel tasarım).
+   * Belge zaten A4 `.page` bloklarına bölünmüş geliyor: her blok ayrı çizilip
+   * ayrı PDF sayfasına tam boy (kenarsız) yerleştirilir. Dilimleme/kırılma
+   * tahmini yok → masaüstü baskı ve native ile aynı sayfalar.
+   */
+  const buildPagedWebPdfFile = async (html: string): Promise<File> => {
+    const PAGE_W = 794;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = `position:fixed;left:-10000px;top:0;width:${PAGE_W + 40}px;height:1200px;border:none;`;
+    document.body.appendChild(iframe);
+    try {
+      const doc = iframe.contentDocument!;
+      doc.open(); doc.write(html); doc.close();
+      await new Promise<void>((resolve) => {
+        const imgs = Array.from(doc.images);
+        if (imgs.length === 0) return resolve();
+        let loaded = 0;
+        const tick = () => { if (++loaded >= imgs.length) resolve(); };
+        imgs.forEach(img => { if (img.complete) tick(); else { img.onload = tick; img.onerror = tick; } });
+        setTimeout(resolve, 5000);
+      });
+      try { await Promise.race([(doc as any).fonts?.ready, new Promise(r => setTimeout(r, 4000))]); } catch {}
+      // Ekran önizlemesinin gri zemin/gölge/aralığını kaldır; iOS metin büyütmesini kapat.
+      const fix = doc.createElement('style');
+      fix.textContent = 'html,body{background:#FFFFFF!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}.page{margin:0!important;box-shadow:none!important}';
+      doc.head.appendChild(fix);
+      await new Promise(r => setTimeout(r, 300));
+
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const pages = Array.from(doc.querySelectorAll('.page')) as HTMLElement[];
+      for (let i = 0; i < pages.length; i++) {
+        const el = pages[i];
+        const r = el.getBoundingClientRect();
+        const canvas = await html2canvas(el, {
+          scale: 2, useCORS: true, backgroundColor: '#FFFFFF', logging: false,
+          width: Math.round(r.width), height: Math.round(r.height), windowWidth: PAGE_W + 40,
+        });
+        if (i > 0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 210 * r.height / r.width);
+      }
+      return new File([pdf.output('blob')], `${docBaseName()}.pdf`, { type: 'application/pdf' });
     } finally {
       try { document.body.removeChild(iframe); } catch {}
     }

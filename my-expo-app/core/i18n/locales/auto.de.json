@@ -11326,5 +11326,15 @@
   "En çok 98 teslim noktası olabilir.": "Es sind höchstens 98 Zustellpunkte möglich.",
   "Kurye bu noktaya ulaştı — nokta artık iptal edilemez.": "Der Kurier hat diesen Punkt erreicht — er kann nicht mehr storniert werden.",
   "Sipariş noktaları okunamadı — iptal edip yeniden çağırın.": "Auftragsstopps konnten nicht gelesen werden — stornieren und neu anfordern.",
-  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "Adressänderung wird bei Mehrstopp-Sendungen nicht unterstützt — Stopp stornieren und neu hinzufügen."
+  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "Adressänderung wird bei Mehrstopp-Sendungen nicht unterstützt — Stopp stornieren und neu hinzufügen.",
+  "HAZIRLANAN KLİNİK": "ERSTELLT FÜR",
+  "ÜCRETSİZ": "KOSTENLOS",
+  "REFERANS": "REFERENZ",
+  "KLİNİK FİRMA BİLGİLERİ": "FIRMENDATEN DER KLINIK",
+  "ADRES": "ADRESSE",
+  "VERGİ DAİRESİ / NO": "FINANZAMT / NR.",
+  "Sayfa": "Seite",
+  "devam": "Fortsetzung",
+  "Gelişmiş CAD/CAM İş Akışı": "Fortschrittlicher CAD/CAM-Workflow",
+  "Ref": "Ref."
 }

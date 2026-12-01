@@ -11326,5 +11326,15 @@
   "En çok 98 teslim noktası olabilir.": "حداکثر ۹۸ نقطهٔ تحویل مجاز است.",
   "Kurye bu noktaya ulaştı — nokta artık iptal edilemez.": "پیک به این نقطه رسیده است — دیگر قابل لغو نیست.",
   "Sipariş noktaları okunamadı — iptal edip yeniden çağırın.": "نقاط سفارش خوانده نشد — لغو کنید و دوباره درخواست دهید.",
-  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "ویرایش نشانی در ارسال چندمقصدی پشتیبانی نمی‌شود — نقطه را لغو و دوباره اضافه کنید."
+  "Çok noktalı gönderide adres düzenleme desteklenmiyor — noktayı iptal edip yeniden ekleyin.": "ویرایش نشانی در ارسال چندمقصدی پشتیبانی نمی‌شود — نقطه را لغو و دوباره اضافه کنید.",
+  "HAZIRLANAN KLİNİK": "تهیه‌شده برای",
+  "ÜCRETSİZ": "رایگان",
+  "REFERANS": "مرجع",
+  "KLİNİK FİRMA BİLGİLERİ": "اطلاعات شرکت مرکز درمانی",
+  "ADRES": "نشانی",
+  "VERGİ DAİRESİ / NO": "اداره مالیات / شماره",
+  "Sayfa": "صفحه",
+  "devam": "ادامه",
+  "Gelişmiş CAD/CAM İş Akışı": "گردش کار پیشرفته CAD/CAM",
+  "Ref": "مرجع"
 }
