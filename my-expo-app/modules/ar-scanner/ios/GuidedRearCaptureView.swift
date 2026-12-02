@@ -1057,8 +1057,26 @@ struct ModelGridPreview: UIViewRepresentable {
     let url: URL   // USDZ (texture gömülü)
     var showColor: Bool = true
 
-    final class Coord {
+    final class Coord: NSObject, SCNSceneRendererDelegate {
         var originals: [(SCNGeometry, [SCNMaterial])] = []   // geometri + özgün (dokulu) malzemeleri
+        /// Kameranın model merkezine izin verilen en yakın / en uzak mesafesi (normalize birim).
+        var minDistance: Float = 1.3
+        var maxDistance: Float = 9
+
+        /// Her karede: kamera modelin içine girmesin (yakın düzlem yüzü kesiyordu) ve derinlik
+        /// aralığı sabit kalsın — kamera denetimi otomatik aralığı açarsa sonsuz zemin yüzünden
+        /// model önden/arkadan kırpılıyordu.
+        func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            guard let pov = renderer.pointOfView, let cam = pov.camera else { return }
+            if cam.automaticallyAdjustsZRange { cam.automaticallyAdjustsZRange = false }
+            if cam.zNear != 0.02 { cam.zNear = 0.02 }
+            if cam.zFar != 200 { cam.zFar = 200 }
+            let p = pov.simdWorldPosition
+            let d = simd_length(p)
+            guard d > 0.0001 else { return }
+            let c = min(max(d, minDistance), maxDistance)
+            if abs(c - d) > 0.0005 { pov.simdWorldPosition = p * (c / d) }
+        }
         var ambient: SCNLight?
         var key: SCNNode?
         var color = true
@@ -1133,7 +1151,8 @@ struct ModelGridPreview: UIViewRepresentable {
         fm.diffuse.wrapT = .repeat
         fm.diffuse.contentsTransform = SCNMatrix4MakeScale(0.6, 0.6, 1)
         fm.lightingModel = .constant
-        fm.isDoubleSided = true
+        // Tek yüzlü: model alttan bakılacak kadar döndürülünce zemin modeli örtmesin
+        fm.isDoubleSided = false
         floor.materials = [fm]
         let floorNode = SCNNode(geometry: floor)
         floorNode.position = SCNVector3(0, floorY, 0)
@@ -1150,13 +1169,22 @@ struct ModelGridPreview: UIViewRepresentable {
         context.coordinator.ambient = amb.light
         context.coordinator.key = dir
 
-        // Kamera — sabit mesafe (model normalize, ~2 birim)
+        // Kamera — model ekranı dolduracak mesafede (önceden sabit 4.5 idi, dar modeller küçük kalıyordu).
+        // Dikey görüş açısı 60°; yatay açı ekran oranından gelir.
         let cam = SCNNode(); cam.camera = SCNCamera()
-        cam.camera?.zNear = 0.01; cam.camera?.zFar = 1000
-        cam.position = SCNVector3(0, 0, 4.5)
+        cam.camera?.automaticallyAdjustsZRange = false
+        cam.camera?.zNear = 0.02; cam.camera?.zFar = 200
+        let screen = UIScreen.main.bounds.size
+        let aspect = Float(screen.height > 0 ? screen.width / screen.height : 0.46)
+        let tanV = Float(tan(30.0 * Double.pi / 180))
+        let fitH = (size.y * s / 2) / tanV
+        let fitW = (size.x * s / 2) / (tanV * max(aspect, 0.2))
+        let startDistance = min(max(max(fitH, fitW) / 0.9 + size.z * s / 2, 2.2), 6)
+        cam.position = SCNVector3(0, 0, startDistance)
         cam.look(at: SCNVector3(0, 0, 0))
         scene.rootNode.addChildNode(cam)
         v.pointOfView = cam
+        v.delegate = context.coordinator
 
         return v
     }

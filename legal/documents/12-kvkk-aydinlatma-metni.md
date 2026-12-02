@@ -11,10 +11,13 @@
 
 ## 1. Veri Sorumlusunun Kimliği
 
-- **Veri sorumlusu:** NEXADENT LABORATUVAR HİZMETLERİ SANAYİ TİCARET LİMİTED ŞİRKETİ
-- **Adres:** Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2, Ataşehir/İstanbul
-- **MERSİS / VKN:** ⟦HUKUK: MERSIS⟧ / 6312098145
-- **KVKK başvuru:** nexadentlab@gmail.com · **KEP:** ⟦HUKUK: KEP⟧
+- **Veri sorumlusu (kullanıcı hesap/üyelik verileri):** ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ — Siman platformunun sahibi
+- **Adres:** Atatürk Mah. Vatan Cad. No: 21, ESF Apt. D: 3, Ataşehir/İstanbul
+- **Vergi dairesi / VKN:** ⟦HUKUK: VERGI_DAIRESI⟧ / ⟦HUKUK: VKN⟧
+- **MERSİS:** ⟦HUKUK: MERSIS⟧
+- **KVKK başvuru:** info@esenkim.com · **KEP:** ⟦HUKUK: KEP⟧
+- **Hasta iş emri verileri:** veriyi Uygulama’ya giren laboratuvar/klinik/hekim veri
+  sorumlusudur; Esenkim bu verileri onlar adına veri işleyen olarak işler.
 - **İrtibat kişisi:** ⟦HUKUK: IRTIBAT_KISISI⟧
 - **VERBİS:** ⟦HUKUK: VERBIS⟧
 
@@ -142,7 +145,7 @@ itiraz etme,
 talep etme.
 
 **Başvuru yöntemi:** Uygulama içinden **Profil → KVKK / Verilerim** ekranı veya
-nexadentlab@gmail.com / ⟦HUKUK: KEP⟧. Başvurular **30 gün** içinde
+info@esenkim.com / ⟦HUKUK: KEP⟧. Başvurular **30 gün** içinde
 sonuçlandırılır. Kişisel Verileri Koruma Kurulu’na şikâyet hakkınız saklıdır.
 
 ---

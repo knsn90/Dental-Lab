@@ -7,9 +7,9 @@ import { useMobileTokens } from '../../core/theme/mobileDesignTokens';
 import { useThemeModeStore } from '../../core/store/themeModeStore';
 
 const ITEMS = [
-  { href: '/legal/hakkimizda',     label: 'Hakkımızda', desc: 'Firma ve hizmetlerimiz' },
-  { href: '/legal/mesafeli-satis', label: 'Mesafeli Satış Sözleşmesi', desc: 'Satış koşulları' },
-  { href: '/legal/teslimat-iade',  label: 'Teslimat ve İade Şartları', desc: 'Teslimat, iade, garanti' },
+  { href: '/legal/hakkimizda',     label: 'Hakkımızda', desc: 'Platform ve şirket bilgileri' },
+  { href: '/legal/mesafeli-satis', label: 'Mesafeli Satış Sözleşmesi', desc: 'Üyelik satış koşulları' },
+  { href: '/legal/iptal-iade',     label: 'Üyelik İptal ve İade Koşulları', desc: 'İptal ve ücret iadesi' },
   { href: '/legal/gizlilik',       label: 'Gizlilik Sözleşmesi', desc: 'KVKK ve veri güvenliği' },
 ];
 

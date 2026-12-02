@@ -6,9 +6,11 @@ Bu Kullanım Koşulları (“Koşullar”), **Siman** uygulamasını (“**Uygul
 `siman.app` / `app.nexadentlab.com`) kullanımınızı düzenler. Uygulamayı
 kullanarak bu Koşulları kabul etmiş olursunuz.
 
-- **Hizmet sağlayıcı:** NEXADENT LABORATUVAR HİZMETLERİ SANAYİ TİCARET LİMİTED ŞİRKETİ
-- **Adres:** Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2, Ataşehir/İstanbul
-- **İletişim:** nexadentlab@gmail.com
+- **Hizmet sağlayıcı ve platform sahibi:** ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ
+- **Adres:** Atatürk Mah. Vatan Cad. No: 21, ESF Apt. D: 3, Ataşehir/İstanbul
+- **Vergi dairesi / VKN:** ⟦HUKUK: VERGI_DAIRESI⟧ / ⟦HUKUK: VKN⟧
+- **MERSİS:** ⟦HUKUK: MERSIS⟧
+- **İletişim:** info@esenkim.com
 
 ---
 
@@ -61,7 +63,10 @@ ayrıca bildirilir.
 
 ## 7. Fikri Mülkiyet
 
-Uygulama’nın yazılımı, tasarımı ve markaları hizmet sağlayıcıya aittir.
+Uygulama’nın yazılımı, kaynak kodu, veritabanı tasarımı, arayüzü, “Siman” markası
+ve logosu dahil tüm fikri mülkiyet ve yasal hakları **ESENKİM İNŞAAT SANAYİ VE
+TİCARET LİMİTED ŞİRKETİ**’ne aittir. Bu Koşullar size yalnızca münhasır olmayan,
+devredilemez bir kullanım hakkı verir.
 Yüklediğiniz içerik üzerindeki haklar sizde kalır; hizmeti sunmak için gerekli
 sınırlı işleme yetkisini bize vermiş olursunuz.
 
@@ -85,12 +90,12 @@ Fesih sonrası saklama ve silme, Gizlilik Politikası §7–8’e tabidir.
 ## 11. Uygulanacak Hukuk ve Yetki
 
 Bu Koşullara **Türkiye Cumhuriyeti hukuku** uygulanır; uyuşmazlıklarda
-Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2, Ataşehir/İstanbul adresinin bulunduğu yer mahkeme ve icra daireleri yetkilidir
+İstanbul (Anadolu) mahkeme ve icra daireleri yetkilidir
 (zorunlu tüketici yetki kuralları saklıdır).
 
 ## 12. İletişim
 
-nexadentlab@gmail.com · Ayrıca bkz. `11-gizlilik-politikasi.md`.
+info@esenkim.com · Ayrıca bkz. `11-gizlilik-politikasi.md`.
 
 ---
 

@@ -157,7 +157,10 @@ enum HeadScanGeometry {
     static let neckBelow: Float = 0.34
 
     static func objectMask(depth: DepthMap, intrinsics K: PinholeIntrinsics,
-                           cameraToWorld T: simd_float4x4, anchor: HeadAnchor) -> [UInt8] {
+                           cameraToWorld T: simd_float4x4, anchor: HeadAnchor,
+                           headRadius: Float = HeadScanGeometry.headRadius,
+                           neckRadius: Float = HeadScanGeometry.neckRadius,
+                           neckBelow: Float = HeadScanGeometry.neckBelow) -> [UInt8] {
         var mask = [UInt8](repeating: 255, count: depth.width * depth.height)
         let c = anchor.center
         for y in 0..<depth.height {

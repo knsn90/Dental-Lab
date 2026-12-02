@@ -148,7 +148,7 @@ destek ve kanıt sağlar.
 ### 5.3 Bildirim içeriği (asgari)
 Kim/ne zaman/ne oldu · etkilenen veri kategorileri ve yaklaşık sayılar · olası
 sonuçlar · alınan ve alınacak önlemler · irtibat noktası
-(nexadentlab@gmail.com).
+(info@esenkim.com).
 
 ### 5.4 72 saat sayacı
 Sayaç, **ihlalden makul şekilde haberdar olunduğu an** başlar. Aşama 0’daki zaman

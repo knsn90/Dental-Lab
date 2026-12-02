@@ -84,10 +84,23 @@ final class HeadSampleStore {
     private var maskedSaved = 0
     var maskedCount: Int { lock.lock(); defer { lock.unlock() }; return maskedSaved }
 
-    func saveMaskedPhoto(jpeg: Data, meta: HeadShotMeta) throws {
+    /// Karartma tarama bitince yapılır (çekim sırasında yapılınca kareler arası süre uzuyordu:
+    /// 2026-11-21'de yüz aşamasında 18 sn'de yalnız 13 kare çekilebildi). Çekimde yalnız maske
+    /// için gereken derinlik + poz bellekte tutulur (kare başına ~200 KB).
+    struct MaskInput { let depth: DepthMap; let intrinsics: PinholeIntrinsics; let cameraToWorld: simd_float4x4 }
+    private var maskInputs: [Int: MaskInput] = [:]
+    func addMaskInput(_ m: MaskInput, id: Int) { lock.lock(); maskInputs[id] = m; lock.unlock() }
+    func maskInput(id: Int) -> MaskInput? { lock.lock(); defer { lock.unlock() }; return maskInputs[id] }
+    func photoURL(id: Int) -> URL { base(id).appendingPathExtension("jpg") }
+
+    /// Maskesi yapay zekâ kişi bölütlemesinden gelen kare sayısı (tanı kaydı için)
+    private var aiMaskedSaved = 0
+    var aiMaskedCount: Int { lock.lock(); defer { lock.unlock() }; return aiMaskedSaved }
+
+    func saveMaskedPhoto(jpeg: Data, meta: HeadShotMeta, ai: Bool = false) throws {
         try FileManager.default.createDirectory(at: maskedDir, withIntermediateDirectories: true)
         try jpeg.write(to: maskedDir.appendingPathComponent(String(format: "shot_%04d", meta.id)).appendingPathExtension("jpg"))
-        lock.lock(); maskedSaved += 1; lock.unlock()
+        lock.lock(); maskedSaved += 1; if ai { aiMaskedSaved += 1 }; lock.unlock()
     }
 
     /// Dosya adından çekim numarası ("shot_0012.jpg" → 12).

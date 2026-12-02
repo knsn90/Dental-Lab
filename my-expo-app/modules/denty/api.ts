@@ -19,7 +19,7 @@ import { WRITE_TOOLS, describeAction } from './tools';
 import { ensureAiConsent } from '../../core/ai/aiConsent';
 
 // Faz 0+1/2: kanıtlanmış model. Maliyet optimizasyonu (Haiku) sonraki fazda.
-const DENTY_MODEL = 'claude-sonnet-4-5';
+const DENTY_MODEL = 'claude-sonnet-5-5';
 const MAX_TOOL_LOOPS = 6;
 
 async function callBrain(args: {

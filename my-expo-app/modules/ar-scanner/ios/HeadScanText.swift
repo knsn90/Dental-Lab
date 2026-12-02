@@ -54,6 +54,12 @@ struct HeadScanText {
              "Gesicht fertig. Jetzt beenden oder für den ganzen Kopf weitergehen.",
              "صورت کامل شد. تمام کنید یا برای کل سر به چرخیدن ادامه دهید.")
     }
+    var faceFirst: String {
+        pick("Önce yüz: önünde kalın, yüzün bir yanından öbür yanına yavaşça geçin. Hasta kıpırdamasın, dudaklar kapalı.",
+             "Face first: stay in front and move slowly from one side of the face to the other. Patient keeps still, lips closed.",
+             "Zuerst das Gesicht: vorne bleiben und langsam von einer Gesichtsseite zur anderen gehen. Patient hält still, Lippen geschlossen.",
+             "اول صورت: جلوی بیمار بمانید و آرام از یک طرف صورت به طرف دیگر بروید. بیمار تکان نخورد، لب‌ها بسته.")
+    }
     var soundOn: String { pick("Sesi aç", "Turn sound on", "Ton einschalten", "روشن کردن صدا") }
     var soundOff: String { pick("Sesi kapat", "Turn sound off", "Ton ausschalten", "خاموش کردن صدا") }
     var colorOn: String { pick("Renkli", "Color", "Farbe", "رنگی") }
@@ -84,6 +90,39 @@ struct HeadScanText {
     var close: String { pick("Kapat", "Close", "Schließen", "بستن") }
     var rescan: String { pick("Tekrar tara", "Scan again", "Erneut scannen", "اسکن دوباره") }
     var save: String { pick("Kaydet", "Save", "Speichern", "ذخیره") }
+    // Tanı modu (Faz 1; varsayılan kapalı, başlığa 2 sn basılı tutunca açılır)
+    var diagBadge: String { pick("TANI KAYDI AÇIK", "DIAGNOSTICS ON", "DIAGNOSE AKTIV", "ثبت عیب‌یابی روشن") }
+    var diagExport: String { pick("Tanı paketini dışa aktar", "Export diagnostic package", "Diagnosepaket exportieren", "خروجی بستهٔ عیب‌یابی") }
+    var diagPreparing: String { pick("Paket hazırlanıyor…", "Preparing package…", "Paket wird erstellt…", "در حال آماده‌سازی بسته…") }
+    var diagShared: String {
+        pick("Paylaşıldı. Paketin ulaştığını kontrol edin, sonra cihazdaki kopyayı silin.",
+             "Shared. Check that the package arrived, then delete the copy on this device.",
+             "Geteilt. Prüfen Sie, ob das Paket angekommen ist, und löschen Sie dann die Kopie auf dem Gerät.",
+             "به اشتراک گذاشته شد. رسیدن بسته را بررسی کنید، سپس نسخهٔ روی دستگاه را پاک کنید.")
+    }
+    var diagDeleteArrived: String { pick("Ulaştı — cihazdan sil", "Arrived — delete from device", "Angekommen – vom Gerät löschen", "رسید — از دستگاه پاک شود") }
+    var diagDeleteConfirm: String {
+        pick("Paket karşıya ulaştı mı? Cihazdaki kopya kalıcı olarak silinecek.",
+             "Did the package arrive? The copy on this device will be deleted permanently.",
+             "Ist das Paket angekommen? Die Kopie auf dem Gerät wird endgültig gelöscht.",
+             "آیا بسته رسید؟ نسخهٔ روی دستگاه برای همیشه پاک می‌شود.")
+    }
+    var diagDelete: String { pick("Sil", "Delete", "Löschen", "پاک کردن") }
+    var diagDeleted: String { pick("Cihazdaki kopya silindi.", "The copy on this device was deleted.", "Die Kopie auf dem Gerät wurde gelöscht.", "نسخهٔ روی دستگاه پاک شد.") }
+    func diagPending(_ n: Int) -> String {
+        pick("Cihazda bekleyen tanı paketi: \(n)", "Diagnostic packages on this device: \(n)",
+             "Diagnosepakete auf dem Gerät: \(n)", "بستهٔ عیب‌یابی روی دستگاه: \(n)")
+    }
+    var diagExportFailed: String {
+        pick("Dışa aktarılamadı; paket cihazda duruyor.", "Export failed; the package is still on this device.",
+             "Export fehlgeschlagen; das Paket bleibt auf dem Gerät.", "خروجی انجام نشد؛ بسته روی دستگاه باقی است.")
+    }
+    var diagWarning: String {
+        pick("Paket hasta görüntüleri ve derinlik verisi içerir. Yalnız yetkili kişiyle paylaşın.",
+             "The package contains patient images and depth data. Share only with authorised people.",
+             "Das Paket enthält Patientenbilder und Tiefendaten. Nur mit Befugten teilen.",
+             "این بسته شامل تصاویر و دادهٔ عمق بیمار است. فقط با افراد مجاز به اشتراک بگذارید.")
+    }
     var cameraFailed: String {
         pick("Kamera başlatılamadı.", "The camera could not start.", "Die Kamera konnte nicht starten.", "دوربین شروع نشد.")
     }

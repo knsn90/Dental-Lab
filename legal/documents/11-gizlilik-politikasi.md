@@ -15,19 +15,16 @@
 Bu Gizlilik Politikası, **Siman** uygulaması (“**Uygulama**”, `siman.app` ve
 `app.nexadentlab.com`) bakımından geçerlidir.
 
-> **Pilot dönemi (kuruluş öncesi):** SIMAN henüz tüzel kişilik olarak
-> kurulmamıştır. Pilot, tek laboratuvarla (**NexaDent**) yürütülmektedir. Bu
-> dönemde **veri sorumlusu NexaDent**, **veri işleyen SIMAN’dır** (pilot işleteni
-> gerçek kişi/kurucu). SIMAN kurulup çok-kiracılı hâle geçtiğinde bu bölüm sürüm
-> yükseltilerek güncellenir (o aşamada her laboratuvar kendi verisinin sorumlusu,
-> SIMAN ortak veri işleyen olur).
+> **Sahiplik:** Siman platformunun ve üzerindeki tüm fikri mülkiyet ve yasal
+> hakların sahibi **ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ**’dir (“**Esenkim**”). Esenkim, platformu laboratuvarlara
+> hizmet olarak sunar. Her laboratuvar kendi iş emri/hasta/personel verisinin
+> sorumlusudur; Esenkim bu verileri onlar adına veri işleyen olarak işler.
 
-- **Veri sorumlusu (pilot):** NEXADENT LABORATUVAR HİZMETLERİ SANAYİ TİCARET LİMİTED ŞİRKETİ *(NexaDent’in resmi ünvanı)*
-- **Adres:** Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2, Ataşehir/İstanbul
-- **MERSİS / VKN:** ⟦HUKUK: MERSIS⟧ / 6312098145
-- **KVKK başvuru:** nexadentlab@gmail.com · **KEP:** ⟦HUKUK: KEP⟧
-- **Veri işleyen (pilot):** SIMAN — pilot işleteni (kurucu); iletişim:
-  nexadentlab@gmail.com
+- **Platform sahibi / veri sorumlusu (hesap verileri):** ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ
+- **Adres:** Atatürk Mah. Vatan Cad. No: 21, ESF Apt. D: 3, Ataşehir/İstanbul
+- **Vergi dairesi / VKN:** ⟦HUKUK: VERGI_DAIRESI⟧ / ⟦HUKUK: VKN⟧
+- **MERSİS:** ⟦HUKUK: MERSIS⟧
+- **KVKK başvuru:** info@esenkim.com · **KEP:** ⟦HUKUK: KEP⟧
 
 ### Veri sorumlusu / veri işleyen ayrımı
 
@@ -36,13 +33,13 @@ işleme ve döneme göre şöyledir:
 
 | Veri | Veri sorumlusu | SIMAN’ın rolü |
 |---|---|---|
-| Hastalara ait iş emri verileri (ad, doğum tarihi, diş/tedavi, tarama, fotoğraf) | **NexaDent** (pilot); genelde veriyi giren laboratuvar/klinik/hekim | **Veri işleyen** |
-| Kullanıcı hesabı, kimlik doğrulama, faturalandırma verileri | **NexaDent** (pilot işleteni); kuruluş sonrası **SIMAN** | **Veri işleyen** (pilot) |
+| Hastalara ait iş emri verileri (ad, doğum tarihi, diş/tedavi, tarama, fotoğraf) | Veriyi giren **laboratuvar/klinik/hekim** | **Veri işleyen** |
+| Kullanıcı hesabı, kimlik doğrulama, faturalandırma verileri | **Esenkim** | **Veri sorumlusu** |
 | Personel (bordro, izin, mesai) verileri | İlgili **laboratuvar** (işveren) | **Veri işleyen** |
 
 Bu ayrımın sözleşmesel çerçevesi **Veri İşleme Sözleşmesi (DPA)** ile kurulur
-(bkz. `14-veri-isleme-sozlesmesi.md`). Pilotta bu, **NexaDent ↔ SIMAN** arasında
-imzalanır.
+(bkz. `14-veri-isleme-sozlesmesi.md`). DPA, her laboratuvar (ilki NexaDent) ile
+**Esenkim** arasında imzalanır.
 
 ---
 
@@ -222,7 +219,7 @@ uğramanız hâlinde giderilmesini talep etme haklarına sahipsiniz. Ayrıca ver
 açık rızayı dilediğiniz zaman geri çekebilirsiniz.
 
 **Başvuru:** Uygulama içinden **Profil → KVKK / Verilerim** ekranından başvuru
-oluşturabilir veya nexadentlab@gmail.com adresine yazabilirsiniz. Başvurunuz en geç
+oluşturabilir veya info@esenkim.com adresine yazabilirsiniz. Başvurunuz en geç
 **30 gün** içinde sonuçlandırılır. Sonuçtan memnun kalmazsanız **Kişisel Verileri
 Koruma Kurulu**’na şikâyette bulunma hakkınız saklıdır.
 

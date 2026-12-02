@@ -75,7 +75,7 @@ async function callClaudeFile(fileBase64: string, mimeType: string, apiKey: stri
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-5',
         max_tokens: maxTokens,
         messages: [{ role: 'user', content }],
       }),

@@ -7,6 +7,7 @@
 
 import { supabase } from '../../../core/api/supabase';
 import type { FaceScanResult } from 'ar-scanner';
+import { uploadScanHdInput } from './uploadScanHdInput';
 
 interface Profile {
   id: string;
@@ -112,6 +113,14 @@ export async function uploadFaceScanResult({
       .from('work-order-photos')
       .upload(`${folder}/scan_info.json`, fd, { contentType: 'application/json', upsert: false })
       .catch(() => null);
+  }
+
+  // Yüksek detay girdisi (yalnız yüz+kafa taraması, lab'da özellik açıksa): arka planda yüklenir,
+  // beklenmez → kullanıcı "yüklendi" bildirimini karelerin gitmesini beklemeden alır.
+  if (uploadedCount > 0 && result.hdManifest && result.hdPhotosDir) {
+    void uploadScanHdInput({
+      workOrderId, folder, hdManifest: result.hdManifest, hdPhotosDir: result.hdPhotosDir,
+    });
   }
 
   return { uploadedCount, errors };

@@ -22,4 +22,8 @@ export type FaceScanResult = {
   ply: string | null;
   /** Taramanın tanı kaydı (scan_info.json) — depolamaya yüklenir, sipariş eklerinde görünmez. */
   debugInfo?: string | null;
+  /** Yüksek detaylı yeniden kurma girdisi (yalnız birleşik yüz+kafa taraması): kayıt dosyası. */
+  hdManifest?: string | null;
+  /** Yüksek detay için yüklenecek karelerin klasörü (shot_NNNN.jpg). */
+  hdPhotosDir?: string | null;
 };
