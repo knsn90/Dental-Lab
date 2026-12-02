@@ -130,6 +130,16 @@
       ],
       "port": 8915,
       "autoPort": false
+    },
+    {
+      "name": "Phase2a Web 8083",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/saber/siman-phase2a/my-expo-app && npx expo start --web --port 8083"
+      ],
+      "port": 8083,
+      "autoPort": false
     }
   ]
 }
