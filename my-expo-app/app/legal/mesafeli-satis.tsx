@@ -2,6 +2,9 @@ import React from 'react';
 import { LegalShell, H, P, LI } from '../../core/legal/LegalShell';
 import { COMPANY } from '../../core/legal/companyInfo';
 
+// Siman ÜYELİK satışı sözleşmesi (SATICI = platform sahibi). Laboratuvarların kendi
+// ürün satışları bu sözleşmenin konusu değildir. Eski NexaDent sürümü:
+// legal/nexadent-arsiv/mesafeli-satis.tsx.txt
 export default function MesafeliSatis() {
   return (
     <LegalShell title="Mesafeli Satış Sözleşmesi" updated="2026">
@@ -15,52 +18,53 @@ export default function MesafeliSatis() {
       <P>
         Ünvan: {COMPANY.legalName}{'\n'}
         Adres: {COMPANY.address}{'\n'}
+        Vergi dairesi: {COMPANY.taxOffice}{'\n'}
         VKN: {COMPANY.vkn}{COMPANY.mersis ? `\nMERSİS: ${COMPANY.mersis}` : ''}{'\n'}
         E-posta: {COMPANY.email}{COMPANY.phone ? `\nTelefon: ${COMPANY.phone}` : ''}
       </P>
       <P>
-        ALICI: Hizmeti sipariş eden diş hekimi / klinik / kurum (sipariş sırasında
-        beyan edilen ünvan, adres ve iletişim bilgileri esas alınır).
+        ALICI: {COMPANY.brand} üyeliği satın alan laboratuvar, klinik veya hekim (üyelik
+        sırasında beyan edilen ünvan, adres ve iletişim bilgileri esas alınır).
       </P>
 
       <H>2. Sözleşmenin Konusu</H>
       <P>
         İşbu sözleşmenin konusu, ALICI'nın {COMPANY.brand} platformu ({COMPANY.website})
-        üzerinden elektronik ortamda sipariş verdiği, nitelik ve satış bedeli aşağıda
-        belirtilen diş laboratuvarı ürün/hizmetlerinin üretimi, satışı ve teslimidir.
+        {' '}üzerinden satın aldığı üyelik planı kapsamında bulut tabanlı laboratuvar yönetim
+        yazılımına erişim ve kullanım hizmetinin sunulmasına ilişkin tarafların hak ve
+        yükümlülüklerinin belirlenmesidir.
+      </P>
+      <P>
+        Laboratuvarların platform üzerinden kendi müşterilerine sattığı diş protezi ürün
+        ve hizmetleri bu sözleşmenin konusu değildir; bu satışlarda satıcı ilgili
+        laboratuvardır.
       </P>
 
-      <H>3. Ürün / Hizmet ve Bedel</H>
+      <H>3. Hizmet ve Bedel</H>
       <P>
-        Sipariş edilen ürün/hizmetin türü (ör. zirkonyum kron, laminate veneer, implant
-        üstü protez), adedi/diş sayısı ve birim bedeli sipariş ekranında ve düzenlenen
-        faturada gösterilir. Fiyatlara KDV dahildir. Ürünler hastaya/vakaya özel
-        üretilir (kişiye özel ısmarlama).
+        Üyelik planının kapsamı (kullanıcı sayısı, modüller vb.), süresi ve bedeli
+        satın alma ekranında gösterilir ve düzenlenen faturada yer alır. Bedele KDV'nin
+        dahil olup olmadığı satın alma ekranında belirtilir.
       </P>
 
       <H>4. Ödeme</H>
-      <LI>Ödemeler, kliniğe düzenlenen fatura üzerinden alınır.</LI>
-      <LI>Online kredi/banka kartı ödemeleri iyzico güvenli ödeme altyapısı ile 256-bit SSL üzerinden tahsil edilir; kart bilgileri SATICI tarafından saklanmaz.</LI>
-      <LI>Visa ve Mastercard kartları kabul edilir.</LI>
+      <LI>Üyelik bedeli, satın alma sırasında lisanslı bir ödeme kuruluşu aracılığıyla kredi/banka kartı ile tahsil edilir.</LI>
+      <LI>Kart bilgileri SATICI tarafından saklanmaz; ödeme kuruluşu tarafından 256-bit SSL ile işlenir.</LI>
+      <LI>Üyeliğin yenilenme koşulları satın alma ekranında belirtilir.</LI>
 
-      <H>5. Teslimat</H>
+      <H>5. Hizmetin İfası</H>
       <P>
-        Üretimi tamamlanan iş, anlaşılan yöntemle (kurye/elden) ALICI'ya teslim edilir.
-        Teslim süresi işin türüne ve karmaşıklığına göre değişir; ayrıntılar Teslimat ve
-        İade Şartları sayfasında yer alır.
+        Hizmet, ödemenin onaylanmasıyla ALICI'nın hesabında elektronik olarak kullanıma
+        açılır. Fiziksel teslimat yapılmaz.
       </P>
 
-      <H>6. Cayma Hakkı ve İstisnalar</H>
+      <H>6. Cayma Hakkı</H>
       <P>
-        Mesafeli Sözleşmeler Yönetmeliği md. 15 uyarınca, ALICI'nın istekleri veya kişisel
-        ihtiyaçları doğrultusunda hazırlanan, hastaya/vakaya özel üretilen (ısmarlama)
-        ürünlerde cayma hakkı bulunmamaktadır. Diş protezleri kişiye özel üretildiğinden
-        bu istisna kapsamındadır.
-      </P>
-      <P>
-        Bununla birlikte, ayıplı (hatalı/eksik) üretim, yanlış ürün veya uygunsuzluk
-        durumlarında ALICI'nın yasal hakları saklıdır; düzeltme/yeniden yapım (revizyon)
-        ve garanti koşulları Teslimat ve İade Şartları'nda düzenlenmiştir.
+        {COMPANY.brand}, ticari ve mesleki amaçla sunulan bir işletmeler arası hizmettir.
+        ALICI'nın tüketici sayıldığı durumlarda, Mesafeli Sözleşmeler Yönetmeliği md. 15/1-ğ
+        uyarınca elektronik ortamda anında ifa edilen hizmetlerde cayma hakkı bulunmaz.
+        Üyelik iptali ve ücret iadesi, Üyelik İptal ve İade Koşulları sayfasında
+        düzenlenmiştir.
       </P>
 
       <H>7. Uyuşmazlıkların Çözümü</H>

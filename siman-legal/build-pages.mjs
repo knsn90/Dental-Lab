@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'fs';
 const idx = readFileSync('index.html', 'utf8');
 const style = idx.match(/<style>[\s\S]*?<\/style>/)[0];
 
-const FOOTER = `<a href="./index.html">Gizlilik &amp; KVKK</a> · <a href="./terms.html">Kullanım Koşulları</a> · <a href="./cerez.html">Çerez Politikası</a> · <a href="./ai.html">Yapay Zekâ</a> · <a href="./subisleyenler.html">Alt-İşleyenler</a><br/>Sürüm 2.0 · © 2026 Siman.`;
+const FOOTER = `<a href="./index.html">Gizlilik &amp; KVKK</a> · <a href="./terms.html">Kullanım Koşulları</a> · <a href="./cerez.html">Çerez Politikası</a> · <a href="./ai.html">Yapay Zekâ</a> · <a href="./subisleyenler.html">Alt-İşleyenler</a><br/>Sürüm 2.0 · © 2026 Siman. Tüm hakları saklıdır.`;
 
 function page(file, title, meta, body) {
   const html = `<!doctype html>

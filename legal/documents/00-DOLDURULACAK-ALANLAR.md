@@ -1,4 +1,31 @@
-# 00 — Doldurulacak Alanlar (Pilot Modeli: NexaDent = Veri Sorumlusu)
+# 00 — Doldurulacak Alanlar
+
+> **2026-12-02 güncellemesi — sahiplik devri:** Siman’ın tüm fikri mülkiyet ve
+> yasal hakları **ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ**’ne
+> devredilmektedir (devredenler: geliştirici + NexaDent; **yazılı devir sözleşmesi
+> imzalanınca** devir hukuken tamamlanır). Yeni rol yapısı:
+> **Esenkim** = platform sahibi + hesap verilerinde veri sorumlusu + laboratuvar
+> verilerinde veri işleyen. **NexaDent** = müşteri laboratuvar (kendi hasta
+> verisinin sorumlusu; mesafeli satışta SATICI). Aşağıdaki pilot tablosu tarihsel
+> kayıttır.
+
+## E. Esenkim künyesi — DOLDURULACAK
+
+| Anahtar | Değer | Durum |
+|---|---|---|
+| `ESENKIM_UNVAN` | ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ (sicil yazımı teyit) | ☐ |
+| `ESENKIM_ADRES` | Atatürk Mah. Vatan Cad. No: 21, ESF Apt. D: 3, Ataşehir/İstanbul | ✅ |
+| `VKN` / `VERGI_DAIRESI` | — | ☐ |
+| `MERSIS` | — | ☐ |
+| `KVKK_EPOSTA` | info@esenkim.com | ✅ (teyit) |
+| `TELEFON` | 0216 606 66 22 | ✅ |
+| `KEP` | — | ☐ |
+
+Yer tutucuların geçtiği yerler: `grep -rn "DOLDURULACAK\|⟦HUKUK" my-expo-app/core/legal my-expo-app/public siman-legal legal/documents`
+
+---
+
+## (Tarihsel) Pilot Modeli: NexaDent = Veri Sorumlusu
 
 **Pilot kararı (kullanıcı onayı):** Şirket henüz kurulmadı. Pilot aşamasında
 **veri sorumlusu = pilot laboratuvarı NexaDent**, **veri işleyen = SIMAN**.

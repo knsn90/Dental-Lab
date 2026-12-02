@@ -1,19 +1,21 @@
 // core/legal/LegalShell.tsx
 // Public (giriş gerektirmeyen) yasal sayfa kabuğu — iyzico incelemesi için.
-// Üst bar (marka) + kaydırılabilir içerik + footer (şirket bilgisi + ödeme rozetleri
-// + diğer yasal sayfalara linkler). Tüm /legal/* sayfaları bunu kullanır.
+// Üst bar (marka) + kaydırılabilir içerik + footer (şirket bilgisi + diğer yasal
+// sayfalara linkler). Ödeme rozeti YOK: Siman POS'u henüz seçilmedi (eski iyzico
+// bandı NexaDent'in POS'uydu). Tüm /legal/* sayfaları bunu kullanır.
 import React from 'react';
 import { View, Text, ScrollView, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { COMPANY } from './companyInfo';
-import { PaymentBadges } from '../ui/PaymentBadges';
+import { LabFlowLogo } from '../ui/LabFlowLogo';
+import { SimanWordmark } from '../ui/SimanWordmark';
 
 const INK = { 900: '#0A0A0A', 700: '#2C2C2C', 500: '#6B6B6B', 400: '#9A9A9A', 200: '#E6E6E6', 100: '#F3F3F1' };
 
 const LINKS: { href: string; label: string }[] = [
   { href: '/legal/hakkimizda',    label: 'Hakkımızda' },
   { href: '/legal/mesafeli-satis', label: 'Mesafeli Satış Sözleşmesi' },
-  { href: '/legal/teslimat-iade',  label: 'Teslimat ve İade Şartları' },
+  { href: '/legal/iptal-iade',     label: 'Üyelik İptal ve İade Koşulları' },
   { href: '/legal/gizlilik',       label: 'Gizlilik Sözleşmesi' },
 ];
 
@@ -48,8 +50,10 @@ export function LegalShell({ title, updated, children }: { title: string; update
       {/* Üst bar */}
       <View style={{ width: '100%', borderBottomWidth: 1, borderBottomColor: INK[200], backgroundColor: '#FFFFFF' }}>
         <View style={{ width: '100%', maxWidth: maxW, alignSelf: 'center', paddingHorizontal: 16, height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable onPress={openHome} style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : undefined}>
-            <Text style={{ fontSize: 20, fontWeight: '800', color: INK[900], letterSpacing: -0.5 }}>{COMPANY.brand}</Text>
+          <Pressable onPress={openHome} accessibilityRole="link" accessibilityLabel={COMPANY.brand} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null]}>
+            {/* Siman logo mark + yazı markası. Yasal kabuk hep açık zeminde → sabit koyu renk. */}
+            <LabFlowLogo size={30} />
+            <SimanWordmark height={15} color={INK[900]} />
           </Pressable>
           <Pressable onPress={openHome} style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : undefined}>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#1E64FF' }}>siman.app →</Text>
@@ -63,20 +67,14 @@ export function LegalShell({ title, updated, children }: { title: string; update
         {updated ? <Text style={{ fontSize: 12, color: INK[400], marginTop: 6 }}>Son güncelleme: {updated}</Text> : null}
         <View style={{ marginTop: 12 }}>{children}</View>
 
-        {/* Footer — şirket bilgisi + ödeme yöntemleri + linkler */}
+        {/* Footer — şirket bilgisi + linkler */}
         <View style={{ marginTop: 40, paddingTop: 20, borderTopWidth: 1, borderTopColor: INK[200], gap: 14 }}>
           <View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: INK[500], textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Satıcı / Firma</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: INK[500], textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>Platform Sahibi</Text>
             <Text style={{ fontSize: 13, fontWeight: '600', color: INK[900] }}>{COMPANY.legalName}</Text>
             <Text style={{ fontSize: 12.5, color: INK[700], marginTop: 3 }}>{COMPANY.address}</Text>
-            <Text style={{ fontSize: 12.5, color: INK[700], marginTop: 3 }}>VKN: {COMPANY.vkn}{COMPANY.mersis ? ` · MERSİS: ${COMPANY.mersis}` : ''}</Text>
+            <Text style={{ fontSize: 12.5, color: INK[700], marginTop: 3 }}>{COMPANY.taxOffice} · VKN: {COMPANY.vkn}{COMPANY.mersis ? ` · MERSİS: ${COMPANY.mersis}` : ''}</Text>
             <Text style={{ fontSize: 12.5, color: INK[700], marginTop: 3 }}>E-posta: {COMPANY.email}{COMPANY.phone ? ` · Tel: ${COMPANY.phone}` : ''}</Text>
-          </View>
-
-          <View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: INK[500], textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8 }}>Güvenli Ödeme</Text>
-            <PaymentBadges />
-            <Text style={{ fontSize: 11, color: INK[400], marginTop: 8 }}>Ödemeler iyzico altyapısı ile 256-bit SSL üzerinden güvenle alınır.</Text>
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
@@ -87,7 +85,7 @@ export function LegalShell({ title, updated, children }: { title: string; update
             ))}
           </View>
 
-          <Text style={{ fontSize: 11, color: INK[400], marginTop: 8 }}>© {new Date().getFullYear()} {COMPANY.legalName}. Tüm hakları saklıdır.</Text>
+          <Text style={{ fontSize: 11, color: INK[400], marginTop: 8 }}>© {new Date().getFullYear()} {COMPANY.brand}. Tüm hakları saklıdır.</Text>
         </View>
       </View>
     </ScrollView>

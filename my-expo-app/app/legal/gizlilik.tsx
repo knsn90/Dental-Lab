@@ -8,15 +8,21 @@ export default function Gizlilik() {
       <H>1. Veri Sorumlusu</H>
       <P>
         Bu Gizlilik Sözleşmesi, {COMPANY.brand} platformu ({COMPANY.website}) bakımından
-        geçerlidir. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında veri
-        sorumlusu: {COMPANY.legalName}, {COMPANY.address}. Başvuru/iletişim: {COMPANY.email}.
+        geçerlidir. Platformun sahibi ve sağlayıcısı {COMPANY.legalName}, {COMPANY.address}
+        {' '}adresindedir. Başvuru/iletişim: {COMPANY.email}.
+      </P>
+      <P>
+        6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında: kullanıcı hesap
+        ve üyelik verileri için veri sorumlusu {COMPANY.legalName}'dir. Laboratuvarların
+        iş emri ve hasta verileri için veri sorumlusu ilgili laboratuvardır;
+        {' '}{COMPANY.legalName} bu verileri laboratuvar adına veri işleyen olarak işler.
       </P>
 
       <H>2. İşlenen Kişisel Veriler</H>
       <LI>Kullanıcı hesap bilgileri (ad-soyad, e-posta, telefon, rol)</LI>
       <LI>Klinik/hekim ve iş emri bilgileri (sipariş içeriği, ölçü/tarama dosyaları)</LI>
       <LI>Hastaya ait sınırlı üretim bilgileri (vaka referansı, diş numarası, renk)</LI>
-      <LI>Fatura/ödeme kayıtları (ödeme kartı bilgileri saklanmaz; iyzico tarafından işlenir)</LI>
+      <LI>Fatura/ödeme kayıtları (ödeme kartı bilgileri saklanmaz; lisanslı ödeme kuruluşları tarafından işlenir)</LI>
       <LI>Kullanım/işlem kayıtları (log) ve teknik veriler</LI>
 
       <H>3. İşleme Amaçları</H>
@@ -26,7 +32,7 @@ export default function Gizlilik() {
 
       <H>4. Ödeme Güvenliği</H>
       <P>
-        Online ödemeler iyzico güvenli ödeme altyapısı üzerinden 256-bit SSL ile alınır.
+        Online ödemeler lisanslı ödeme kuruluşları üzerinden 256-bit SSL ile alınır.
         Kart bilgileriniz {COMPANY.brand} sunucularında tutulmaz; ilgili PCI-DSS uyumlu
         ödeme kuruluşu tarafından işlenir.
       </P>
@@ -80,7 +86,7 @@ export default function Gizlilik() {
       </P>
 
       <H>10. İletişim</H>
-      <P>{COMPANY.legalName} · {COMPANY.email}{COMPANY.phone ? ` · ${COMPANY.phone}` : ''}</P>
+      <P>{COMPANY.brand} · {COMPANY.email}{COMPANY.phone ? ` · ${COMPANY.phone}` : ''}</P>
     </LegalShell>
   );
 }

@@ -4,30 +4,24 @@
 **Sürüm:** 1.0 · **Yürürlük:** 23 Temmuz 2026
 
 > Bu DPA, SIMAN’ı kullanan **laboratuvar/klinik/hekim (Veri Sorumlusu)** ile
-> **SIMAN işletmecisi (Veri İşleyen)** arasındaki, hasta ve personel kişisel
+> **Esenkim (Siman’ın sahibi, Veri İşleyen)** arasındaki, hasta ve personel kişisel
 > verilerinin işlenmesine ilişkin sözleşmesel çerçeveyi kurar. Ekler, SIMAN’ın
 > gerçek teknik uygulamasından (kaynak kodu + canlı şema) türetilmiştir.
 
 ---
 
-## Taraflar (Pilot)
+## Taraflar
 
-- **Veri Sorumlusu (“Sorumlu”):** NEXADENT LABORATUVAR HİZMETLERİ SANAYİ TİCARET
-  LİMİTED ŞİRKETİ — VKN 6312098145, Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2,
-  Ataşehir/İstanbul; iletişim: nexadentlab@gmail.com.
-- **Veri İşleyen (“İşleyen”):** SIMAN — pilot işleteni (kurucu, gerçek kişi).
-  Ünvan/ad-soyad ve iletişim: ⟦HUKUK: SIMAN_ISLEYEN⟧. *(SIMAN tüzel kişilik olarak
-  kurulunca bu satır SIMAN şirket bilgileriyle güncellenir.)*
+- **Veri Sorumlusu (“Sorumlu”):** Siman’ı kullanan laboratuvar. İlk imzacı:
+  NEXADENT LABORATUVAR HİZMETLERİ SANAYİ TİCARET LİMİTED ŞİRKETİ — VKN 6312098145,
+  Atatürk Mah. Vatan Cad. No: 21 İç Kapı No: 2, Ataşehir/İstanbul; iletişim:
+  nexadentlab@gmail.com.
+- **Veri İşleyen (“İşleyen”):** ESENKİM İNŞAAT SANAYİ VE TİCARET LİMİTED ŞİRKETİ — Siman platformunun sahibi ve sağlayıcısı;
+  VKN ⟦HUKUK: VKN⟧ (⟦HUKUK: VERGI_DAIRESI⟧), MERSİS ⟦HUKUK: MERSIS⟧,
+  Atatürk Mah. Vatan Cad. No: 21, ESF Apt. D: 3, Ataşehir/İstanbul; iletişim: info@esenkim.com.
 
-> **Pilot yapı uyarısı (hukuk onayı):** Pilotta SIMAN henüz ayrı bir tüzel
-> kişilik değildir. İki olası kurgu vardır ve nihai tercih hukukçuya aittir:
-> **(A)** SIMAN’ı işleten kurucu, NexaDent’ten **ayrı** bir veri işleyendir → bu
-> DPA NexaDent (Sorumlu) ile kurucu (İşleyen) arasında imzalanır. **(B)** SIMAN,
-> NexaDent’in kendi bünyesinde kullandığı bir yazılımdır (ayrı işleyen yok) → bu
-> durumda asıl veri işleyenler **dış alt-işleyenlerdir** (Supabase, Anthropic vb.,
-> EK-C) ve bu DPA, NexaDent tüzel kişiliği kurulu SIMAN ile ileride imzalanacak
-> **şablon** olarak hazır tutulur. Her iki kurguda da EK-B (teknik tedbirler) ve
-> EK-C (alt-işleyenler) aynen geçerlidir.
+> **Not:** Siman’ın tüm hakları Esenkim’e devredildiğinden önceki pilot kurgusu
+> (A/B) sona ermiştir: İşleyen, NexaDent’ten ayrı bir tüzel kişi olan Esenkim’dir.
 
 ## 0. Sorumluluk Yapısı (kod-temelli tespit — önemli)
 

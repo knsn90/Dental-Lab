@@ -338,7 +338,7 @@ export function LoginScreen() {
           {[
             { href: '/legal/hakkimizda', label: 'Hakkımızda' },
             { href: '/legal/mesafeli-satis', label: 'Mesafeli Satış' },
-            { href: '/legal/teslimat-iade', label: 'Teslimat & İade' },
+            { href: '/legal/iptal-iade', label: 'İptal & İade' },
             { href: '/legal/gizlilik', label: 'Gizlilik / KVKK' },
           ].map(l => (
             <Pressable key={l.href} onPress={() => router.push(l.href as any)} style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : undefined}>

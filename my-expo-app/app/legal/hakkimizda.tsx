@@ -6,34 +6,32 @@ export default function Hakkimizda() {
   return (
     <LegalShell title="Hakkımızda">
       <P>
-        {COMPANY.legalName}, dijital diş laboratuvarı hizmetleri sunan bir kuruluştur.
-        Diş hekimleri ve kliniklerden gelen protez/restorasyon iş emirlerini dijital iş
-        akışıyla (CAD/CAM tasarım, frezeleme, 3D baskı, sinterleme, porselen ve bitirme
-        aşamaları) üretir ve teslim eder.
+        {COMPANY.brand}, diş laboratuvarlarının iş emirlerini, üretim aşamalarını,
+        kurye/teslimat süreçlerini ve klinik cari/fatura işlemlerini uçtan uca yönettiği
+        bulut tabanlı laboratuvar yönetim platformudur ({COMPANY.website}).
       </P>
       <P>
-        {COMPANY.brand}, laboratuvarın iş emirlerini, üretim aşamalarını, kurye/teslimat
-        süreçlerini ve klinik cari/fatura işlemlerini uçtan uca yönettiği bulut tabanlı
-        laboratuvar yönetim platformudur ({COMPANY.website}).
+        {COMPANY.brand} platformunun ve tüm yazılım, marka ve içeriklerinin sahibi
+        {' '}{COMPANY.legalName}'dir. Platform üzerindeki tüm fikri mülkiyet ve yasal haklar
+        bu şirkete aittir.
       </P>
-
-      <H>Sunduğumuz Hizmetler</H>
-      <LI>Sabit protez (zirkonyum, metal destekli kron, köprü)</LI>
-      <LI>Estetik uygulamalar (E-max / laminate veneer, cam seramik)</LI>
-      <LI>İmplant üstü protez çözümleri</LI>
-      <LI>Hareketli protez (tam/parsiyel)</LI>
-      <LI>Geçici protez ve model/plak üretimi</LI>
+      <H>Platform Özellikleri</H>
+      <LI>Klinik/hekim ile laboratuvar arasında iş emri ve sipariş yönetimi</LI>
+      <LI>Üretim aşamaları ve teknisyen iş takibi</LI>
+      <LI>Kurye ve teslimat takibi</LI>
+      <LI>Fatura, cari hesap ve tahsilat yönetimi</LI>
+      <LI>Stok ve malzeme yönetimi</LI>
 
       <H>Çalışma Modeli</H>
       <P>
-        Klinikler iş emirlerini dijital olarak iletir; laboratuvar üretimi tamamlayıp
-        teslim eder. Hizmet bedelleri, kliniğe kesilen fatura üzerinden tahsil edilir.
-        Online ödemeler iyzico güvenli ödeme altyapısı ile alınır.
+        {COMPANY.brand}, laboratuvarlara üyelik modeliyle sunulur. Laboratuvarlar, klinik ve
+        hekim müşterilerini platforma davet ederek iş emirlerini dijital olarak yönetir.
+        Diş protezi ürün ve hizmetleri, platformu kullanan laboratuvarlar tarafından sunulur.
       </P>
 
       <H>İletişim</H>
       <P>
-        {COMPANY.legalName}{'\n'}
+        {COMPANY.brand}{'\n'}
         Adres: {COMPANY.address}{'\n'}
         E-posta: {COMPANY.email}
         {COMPANY.phone ? `\nTelefon: ${COMPANY.phone}` : ''}

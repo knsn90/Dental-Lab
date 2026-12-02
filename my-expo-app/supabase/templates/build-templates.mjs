@@ -4,8 +4,10 @@
 // Authentication → Emails → Templates altındaki ilgili şablona elle yapıştırılır
 // (panel API'siz; kaynak burada sürümlenir). Konu satırları dosya başında yazılı.
 //
-// Tasarım send-email-notification şablonlarıyla aynı: lab logosu · çizgi · başlık ·
-// kod kartı / buton · alt şerit · "Powered by Siman".
+// Düzen: Siman logosu · çizgi · başlık · kod kartı / buton · alt şerit.
+// Bu e-postalar TÜM kullanıcılara gider (lab bağımsız) → yalnız Siman markası.
+// Logo PNG siman.app/brand/ altında (public/brand/siman-email-logo.png) — panele
+// yapıştırmadan ÖNCE siman.app deploy edilmiş olmalı, yoksa görsel kırık görünür.
 //
 // GÜVENLİK: "magic-link" şablonu giriş KODU taşır, buton TAŞIMAZ. Giriş ekranı kod +
 // şifre ister (LoginScreen handleOtpVerify); e-postada tıklanabilir giriş linki olsaydı
@@ -16,9 +18,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
-const LAB_NAME = 'Nexadent Dijital Diş Laboratuvarı';
-const LAB_LOGO = 'https://kjwjxqfdsxkxgcgophdy.supabase.co/storage/v1/object/public/lab-logos/243ef1db-9853-424b-8292-0025abfca436/logo-email.png?v=1784728276';
-const SIMAN_LOGO = 'https://kjwjxqfdsxkxgcgophdy.supabase.co/storage/v1/object/public/lab-logos/_brand/siman-type.png';
+const BRAND = 'Siman';
+const BRAND_TAGLINE = 'Dijital Diş Laboratuvarı Yönetimi';
+const BRAND_LOGO = 'https://siman.app/brand/siman-email-logo.png';   // 491×120, logo + yazı
 
 const codeCard = (note) => `
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:20px;border:1px solid #E2E8F0;border-radius:12px;background:#F8FAFC;">
@@ -85,7 +87,7 @@ function page({ panel, subject, chip, title, intro, preheader, body, footNote })
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
             <tr>
               <td align="center" valign="middle">
-                <img src="${LAB_LOGO}" alt="${LAB_NAME}" style="height:52px;width:auto;max-width:360px;display:inline-block;" />
+                <img src="${BRAND_LOGO}" alt="${BRAND}" width="164" height="40" style="height:40px;width:auto;max-width:220px;display:inline-block;border:0;" />
                 <div style="margin-top:12px;"><div style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#64748B;border:1px solid #E2E8F0;border-radius:9999px;padding:4px 10px;background:#F8FAFC;">${chip}</div></div>
               </td>
             </tr>
@@ -103,7 +105,7 @@ ${body}
 
         <tr><td style="padding:18px 26px 22px;border-top:1px solid #E2E8F0;background:#FAFAFA;">
           <div style="font-size:10px;font-weight:700;color:#0F172A;letter-spacing:0.5px;">
-            ${LAB_NAME} <span style="color:#CBD5E1;">·</span> <span style="color:#64748B;font-weight:600;">Siman</span>
+            ${BRAND} <span style="color:#CBD5E1;">·</span> <span style="color:#64748B;font-weight:600;">${BRAND_TAGLINE}</span>
           </div>
           <div style="font-size:9px;color:#94A3B8;margin-top:3px;line-height:1.4;">
             ${footNote}
@@ -111,12 +113,8 @@ ${body}
         </td></tr>
       </table>
 
-      <div style="margin-top:16px;text-align:center;">
-        <span style="font-size:10px;color:#94A3B8;letter-spacing:0.4px;vertical-align:middle;">Powered by</span>
-        <img src="${SIMAN_LOGO}" alt="Siman" height="12" style="height:12px;width:auto;vertical-align:middle;margin-left:7px;opacity:0.85;" />
-      </div>
-      <div style="margin-top:6px;text-align:center;font-size:9px;color:#CBD5E1;letter-spacing:0.4px;">
-        © 2026 Siman · Dijital Diş Laboratuvarı Yönetimi
+      <div style="margin-top:16px;text-align:center;font-size:9px;color:#CBD5E1;letter-spacing:0.4px;">
+        © 2026 ${BRAND} · <a href="https://siman.app" target="_blank" style="color:#94A3B8;text-decoration:none;">siman.app</a>
       </div>
     </td></tr>
   </table>
@@ -129,11 +127,11 @@ ${body}
 export const TEMPLATES = {
   'confirm-signup': {
     panel: 'Confirm signup',
-    subject: 'Nexadent · E-posta adresini doğrula',
+    subject: 'Siman · E-posta adresini doğrula',
     chip: 'E-posta doğrulama',
     title: 'Hesabını doğrula',
-    intro: 'Nexadent hesabını oluşturduğun için teşekkürler. Aşağıdaki 6 haneli kodu uygulamadaki doğrulama ekranına gir.',
-    preheader: 'Doğrulama kodun: {{ .Token }} — Nexadent hesabını oluşturmak için kodu uygulamaya gir.',
+    intro: 'Siman hesabını oluşturduğun için teşekkürler. Aşağıdaki 6 haneli kodu uygulamadaki doğrulama ekranına gir.',
+    preheader: 'Doğrulama kodun: {{ .Token }} — Siman hesabını oluşturmak için kodu uygulamaya gir.',
     body: codeCard('Kod 1 saat geçerli — sadece bu cihazda kullan.')
       + button('Veya doğrudan tıkla:', 'Hesabı doğrula', false)
       + warning('Sen istemediysen bu e-postayı görmezden gelebilirsin — kimse hesabına erişemez.'),
@@ -141,10 +139,10 @@ export const TEMPLATES = {
   },
   'magic-link': {
     panel: 'Magic Link',
-    subject: 'Nexadent · Giriş kodun',
+    subject: 'Siman · Giriş kodun',
     chip: 'Giriş kodu',
     title: 'Giriş kodun',
-    intro: 'Nexadent hesabına girmek için aşağıdaki 6 haneli kodu giriş ekranına şifrenle birlikte gir.',
+    intro: 'Siman hesabına girmek için aşağıdaki 6 haneli kodu giriş ekranına şifrenle birlikte gir.',
     preheader: 'Giriş kodun: {{ .Token }} — giriş ekranına şifrenle birlikte gir.',
     body: codeCard('Kod 1 saat geçerli — kimseyle paylaşma.')
       + warning('Bu girişi sen başlatmadıysan e-postayı görmezden gel; şifren olmadan kimse hesabına giremez. Şüpheleniyorsan şifreni değiştir.'),
@@ -152,18 +150,18 @@ export const TEMPLATES = {
   },
   'reset-password': {
     panel: 'Reset Password',
-    subject: 'Nexadent · Şifre sıfırlama',
+    subject: 'Siman · Şifre sıfırlama',
     chip: 'Şifre sıfırlama',
     title: 'Şifreni sıfırla',
-    intro: 'Nexadent hesabın için şifre sıfırlama isteği aldık. Yeni şifreni belirlemek için aşağıdaki butona tıkla.',
-    preheader: 'Nexadent hesabın için yeni şifre belirle.',
+    intro: 'Siman hesabın için şifre sıfırlama isteği aldık. Yeni şifreni belirlemek için aşağıdaki butona tıkla.',
+    preheader: 'Siman hesabın için yeni şifre belirle.',
     body: button('', 'Yeni şifre belirle', true)
       + warning('Bu isteği sen yapmadıysan e-postayı görmezden gel — şifren değişmez.'),
     footNote: 'Bu e-posta, şifre sıfırlama isteğin üzerine otomatik gönderildi.',
   },
   'change-email': {
     panel: 'Change Email Address',
-    subject: 'Nexadent · E-posta değişikliğini onayla',
+    subject: 'Siman · E-posta değişikliğini onayla',
     chip: 'E-posta değişikliği',
     title: 'E-posta değişikliğini onayla',
     intro: 'Hesabının e-posta adresini <strong>{{ .Email }}</strong> yerine <strong>{{ .NewEmail }}</strong> olarak değiştirme isteği aldık. Onaylamak için aşağıdaki butona tıkla.',
@@ -174,18 +172,18 @@ export const TEMPLATES = {
   },
   'invite-user': {
     panel: 'Invite user',
-    subject: 'Nexadent · Davet',
+    subject: 'Siman · Davet',
     chip: 'Davet',
-    title: 'Nexadent’e davet edildin',
-    intro: 'Nexadent Dijital Diş Laboratuvarı paneline davet edildin. Hesabını açmak için aşağıdaki butona tıkla.',
-    preheader: 'Nexadent paneline davet edildin — hesabını aç.',
+    title: 'Siman’a davet edildin',
+    intro: 'Bir laboratuvar seni Siman’a davet etti. Hesabını açmak için aşağıdaki butona tıkla.',
+    preheader: 'Siman’a davet edildin — hesabını aç.',
     body: button('', 'Daveti kabul et', true)
       + warning('Bu daveti beklemiyorsan e-postayı görmezden gelebilirsin.'),
     footNote: 'Bu e-posta, laboratuvarın davetiyle otomatik gönderildi.',
   },
   reauthentication: {
     panel: 'Reauthentication',
-    subject: 'Nexadent · Doğrulama kodu',
+    subject: 'Siman · Doğrulama kodu',
     chip: 'Güvenlik doğrulaması',
     title: 'İşlemi onayla',
     intro: 'Hesabında hassas bir işlemi onaylamak için aşağıdaki kodu gir.',
