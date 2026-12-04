@@ -11406,5 +11406,12 @@
   "Ön ekstre kapanış bakiyesi": "Pre-statement closing balance",
   "üretimde, henüz kesinleşmedi": "in production, not yet finalised",
   "henüz kesinleşmedi": "not yet finalised",
-  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "Invoices are finalised once approved; jobs in production are invoiced on delivery. VAT on jobs is estimated."
+  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "Invoices are finalised once approved; jobs in production are invoiced on delivery. VAT on jobs is estimated.",
+  "Teknisyen adı ve fişlerde hasta adı": "Technician name and patient name on slips",
+  "Fişlerde Hasta Adı": "Patient Name on Slips",
+  "Gönderi fişi, iş emri etiketi ve prova fişinde hasta adı nasıl yazılsın": "How the patient name is printed on shipping slips, work order labels and try-in slips",
+  "Baş Harfler": "Initials",
+  "Ad + Soyad Harfi": "First Name + Initial",
+  "Yazılmasın": "Don't Print",
+  "Hasta satırı basılmaz": "Patient line is not printed"
 }

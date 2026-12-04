@@ -22,8 +22,9 @@ import { htmlAttrs, printLocale } from '../../../core/i18n/printLocale';
 import { isRTL } from '../../../core/i18n';
 import {
   type LabelSize, type LabelToothOp, type LabelOpRow, type WorkLine,
-  patientInitials, summarizeWork, labelOps,
+  patientPrintName, summarizeWork, labelOps,
 } from './workLabel';
+import { getPatientNamePrint } from '../../../core/store/labSettingsStore';
 import { localQrSvg } from './qrSvg';
 
 export interface WorkLabelDocOptions {
@@ -172,7 +173,8 @@ export async function buildOrderPrintDoc(order: WorkOrder, opts: WorkLabelDocOpt
     createdAt: order.created_at,
     deliveryDate: order.delivery_date,
     isUrgent: !!order.is_urgent,
-    patientInitials: patientInitials(order.patient_name),
+    patientInitials: patientPrintName(order.patient_name, getPatientNamePrint()),
+    hidePatient: getPatientNamePrint() === 'hidden',
     clinicName: order.doctor?.clinic_name ?? order.doctor?.clinic?.name ?? '',
     doctorName: order.doctor?.full_name ?? '',
     lab,

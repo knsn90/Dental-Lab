@@ -11406,5 +11406,12 @@
   "Ön ekstre kapanış bakiyesi": "مانده پایانی پیش‌صورت‌حساب",
   "üretimde, henüz kesinleşmedi": "در حال تولید، هنوز قطعی نشده",
   "henüz kesinleşmedi": "هنوز قطعی نشده",
-  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "فاکتورها پس از تأیید قطعی می‌شوند؛ کارهای در حال تولید هنگام تحویل فاکتور می‌شوند. مالیات بر ارزش افزوده کارها تخمینی است."
+  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "فاکتورها پس از تأیید قطعی می‌شوند؛ کارهای در حال تولید هنگام تحویل فاکتور می‌شوند. مالیات بر ارزش افزوده کارها تخمینی است.",
+  "Teknisyen adı ve fişlerde hasta adı": "نام تکنسین و نام بیمار روی برگه‌ها",
+  "Fişlerde Hasta Adı": "نام بیمار روی برگه‌ها",
+  "Gönderi fişi, iş emri etiketi ve prova fişinde hasta adı nasıl yazılsın": "نام بیمار روی برگهٔ ارسال، برچسب دستور کار و برگهٔ امتحان چگونه چاپ شود",
+  "Baş Harfler": "حروف اول",
+  "Ad + Soyad Harfi": "نام + حرف اول نام خانوادگی",
+  "Yazılmasın": "چاپ نشود",
+  "Hasta satırı basılmaz": "ردیف بیمار چاپ نمی‌شود"
 }

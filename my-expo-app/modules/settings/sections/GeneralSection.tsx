@@ -17,7 +17,7 @@ import { View, Text, ScrollView, Pressable, Platform, Modal, TextInput, useWindo
 import {
   Globe, Clock, Calendar, Monitor, Sun, Moon, Laptop,
   ChevronDown, Check, Info, Hash, Percent, Timer, LogOut, List,
-  CalendarDays, Watch, UserCheck, Building2, Image as ImageIcon, Upload, Trash2,
+  CalendarDays, Watch, UserCheck, Printer, Building2, Image as ImageIcon, Upload, Trash2,
   MapPin, Phone, Download, Receipt,
   Bell, Mail, MessageCircle, Send, AlertTriangle,
 } from '../../../core/ui/icons';
@@ -783,6 +783,7 @@ const LOCAL_DEFAULTS = {
   theme_mode: 'light' as ThemeMode,
   order_prefix: 'LAB',
   technician_name_visibility: 'full',
+  patient_name_print: 'initials',
   default_lead_days: 5,
   urgent_lead_days: 1,
 };
@@ -813,6 +814,7 @@ export function GeneralSection({ panelType, accentColor, view = 'personal' }: Pr
         theme_mode: settings.theme_mode,
         order_prefix: settings.order_prefix,
         technician_name_visibility: settings.technician_name_visibility ?? 'full',
+        patient_name_print: settings.patient_name_print ?? 'initials',
         default_lead_days: settings.default_lead_days ?? 5,
         urgent_lead_days: settings.urgent_lead_days ?? 1,
       });
@@ -1616,7 +1618,7 @@ export function GeneralSection({ panelType, accentColor, view = 'personal' }: Pr
         )}
 
         {L && isLab && canManageSettings && (
-        <SettingGroup title="Gizlilik" sub="Teknisyen adı görünürlüğü">
+        <SettingGroup title="Gizlilik" sub="Teknisyen adı ve fişlerde hasta adı">
 
         {/* Teknisyen adı görünürlüğü — hekim/kliniklere nasıl görünsün */}
         <SettingRow
@@ -1624,7 +1626,6 @@ export function GeneralSection({ panelType, accentColor, view = 'personal' }: Pr
           label="Teknisyen Adı (hekim/klinik)"
           sub="Sipariş aşamalarında teknisyen adı hekim ve kliniklere nasıl görünsün"
           accentColor={accentColor}
-          isLast
         >
           <SegmentPicker
             options={[
@@ -1636,6 +1637,33 @@ export function GeneralSection({ panelType, accentColor, view = 'personal' }: Pr
             onChange={(v) => handleUpdate({ technician_name_visibility: v })}
             accentColor={accentColor}
           />
+        </SettingRow>
+
+        {/* Fişlerde hasta adı — gönderi fişi, iş emri etiketi, prova fişi */}
+        <SettingRow
+          icon={Printer}
+          label="Fişlerde Hasta Adı"
+          sub="Gönderi fişi, iş emri etiketi ve prova fişinde hasta adı nasıl yazılsın"
+          accentColor={accentColor}
+          isLast
+        >
+          <View style={{ gap: 4 }}>
+          <SegmentPicker
+            options={[
+              { key: 'initials',   label: 'Baş Harfler' },
+              { key: 'first_name', label: 'Ad + Soyad Harfi' },
+              { key: 'hidden',     label: 'Yazılmasın' },
+            ]}
+            value={(s.patient_name_print ?? 'initials') as any}
+            onChange={(v) => handleUpdate({ patient_name_print: v })}
+            accentColor={accentColor}
+          />
+          <Text style={{ fontSize: 11, color: T.ink3, textAlign: 'right' }}>
+            {autoT('Örnek')}: {(s.patient_name_print ?? 'initials') === 'hidden'
+              ? autoT('Hasta satırı basılmaz')
+              : (s.patient_name_print === 'first_name' ? 'Arzu S.' : 'A. S.')}
+          </Text>
+          </View>
         </SettingRow>
 
         </SettingGroup>

@@ -4,7 +4,21 @@ import assert from 'node:assert/strict';
 import {
   patientInitials, groupFdi, summarizeWork, crossLayout, labelOps,
   formatLabelDate, qrSvgFromModules, readLabelSize, DEFAULT_LABEL_SIZE,
+  patientPrintName, readPatientNamePrint,
 } from './workLabel.ts';
+
+test('fişte hasta adı: üç ayar', () => {
+  assert.equal(patientPrintName('Arzu Seğmen', 'initials'), 'A. S.');
+  assert.equal(patientPrintName('Arzu Seğmen', 'hidden'), '');
+  assert.equal(patientPrintName('Arzu Seğmen', 'first_name'), 'Arzu S.');
+  assert.equal(patientPrintName('ismail hakkı çelik', 'first_name'), 'ismail hakkı Ç.');
+  assert.equal(patientPrintName('Cem', 'first_name'), 'Cem');
+  assert.equal(patientPrintName('  ', 'first_name'), '');
+  assert.equal(patientPrintName('Arzu Seğmen'), 'A. S.');
+  assert.equal(readPatientNamePrint('first_name'), 'first_name');
+  assert.equal(readPatientNamePrint(undefined), 'initials');
+  assert.equal(readPatientNamePrint('xx'), 'initials');
+});
 
 test('baş harfler: ilk ad + soyad, Türkçe büyük harf', () => {
   assert.equal(patientInitials('Arzu Seğmen'), 'A. S.');

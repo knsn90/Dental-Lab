@@ -11406,5 +11406,12 @@
   "Ön ekstre kapanış bakiyesi": "Schlusssaldo Vorabauszug",
   "üretimde, henüz kesinleşmedi": "in Produktion, noch nicht endgültig",
   "henüz kesinleşmedi": "noch nicht endgültig",
-  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "Rechnungen werden mit der Freigabe endgültig; Arbeiten in Produktion werden bei Lieferung abgerechnet. Die MwSt. der Arbeiten ist geschätzt."
+  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "Rechnungen werden mit der Freigabe endgültig; Arbeiten in Produktion werden bei Lieferung abgerechnet. Die MwSt. der Arbeiten ist geschätzt.",
+  "Teknisyen adı ve fişlerde hasta adı": "Technikername und Patientenname auf Belegen",
+  "Fişlerde Hasta Adı": "Patientenname auf Belegen",
+  "Gönderi fişi, iş emri etiketi ve prova fişinde hasta adı nasıl yazılsın": "Wie der Patientenname auf Versandbelegen, Auftragsetiketten und Anprobebelegen gedruckt wird",
+  "Baş Harfler": "Initialen",
+  "Ad + Soyad Harfi": "Vorname + Initiale",
+  "Yazılmasın": "Nicht drucken",
+  "Hasta satırı basılmaz": "Patientenzeile wird nicht gedruckt"
 }

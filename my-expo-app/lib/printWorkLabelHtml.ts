@@ -21,8 +21,10 @@ export interface WorkLabelInput {
   createdAt: Date | string;
   deliveryDate?: Date | string | null;
   isUrgent: boolean;
-  /** "A. S." — ad/soyad ASLA verilmez. Boşsa "—" basılır. */
+  /** Lab ayarına göre "A. S." ya da "Arzu S."; boşsa "—" basılır. */
   patientInitials: string;
+  /** Lab ayarı "basılmasın" → hasta satırı hiç çizilmez. */
+  hidePatient?: boolean;
   clinicName: string;
   doctorName: string;
   lab: { name: string; logoUrl?: string | null };
@@ -116,7 +118,7 @@ function head(p: WorkLabelInput, s: SizeSpec, t: (x: string) => string): string 
     + `<div class="who" style="font-size:${u(s.who)}">`
     + row('Klinik', p.clinicName, 'clinic')
     + row('Hekim', p.doctorName)
-    + `<div class="pt"><span class="lbl">${esc(t('Hasta'))}</span><b class="ini">${esc(p.patientInitials || '—')}</b></div>`
+    + (p.hidePatient ? '' : `<div class="pt"><span class="lbl">${esc(t('Hasta'))}</span><b class="ini">${esc(p.patientInitials || '—')}</b></div>`)
     + `</div></div>${qrBlock(p, s)}</div>`;
 }
 

@@ -2,15 +2,16 @@
  * buildProvaSlipDoc — PROVA FİŞİ HTML'i (A5). Prova kliniğe giderken kutuya konur;
  * lab notu uygulamada yazılıp basılır, hekim notu kutusu kalemle doldurulup geri gelir.
  *
- * İş satırları iş emri etiketiyle aynı kaynaktan (collectWorkRows). Hasta yalnız
- * baş harfleriyle (KVKK). Şablon ve QR üreticisi dinamik import ile yüklenir.
+ * İş satırları iş emri etiketiyle aynı kaynaktan (collectWorkRows). Hasta adı lab
+ * ayarına göre (varsayılan baş harf). Şablon ve QR üreticisi dinamik import ile yüklenir.
  */
 import { supabase } from '../../../core/api/supabase';
 import type { WorkOrder } from '../types';
 import { autoT } from '../../../core/i18n/autoTranslate';
 import { htmlAttrs, printLocale } from '../../../core/i18n/printLocale';
 import { isRTL } from '../../../core/i18n';
-import { patientInitials } from './workLabel';
+import { patientPrintName } from './workLabel';
+import { getPatientNamePrint } from '../../../core/store/labSettingsStore';
 import { localQrSvg } from './qrSvg';
 import { collectWorkRows } from './buildOrderPrintDoc';
 
@@ -40,7 +41,7 @@ export async function buildProvaSlipDoc(order: WorkOrder, opts: ProvaSlipDocOpti
     provaLabel: opts.provaLabel,
     date: new Date(),
     deliveryDate: order.delivery_date,
-    patientInitials: patientInitials(order.patient_name) || null,
+    patientInitials: patientPrintName(order.patient_name, getPatientNamePrint()) || null,
     clinicName: order.doctor?.clinic_name ?? order.doctor?.clinic?.name ?? '',
     doctorName: order.doctor?.full_name ?? '',
     lab: { name: lab.name ?? '', logoUrl: lab.logo_url ?? null },
