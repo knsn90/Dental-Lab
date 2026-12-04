@@ -11389,5 +11389,22 @@
   "Üyelik satış koşulları": "Membership sales terms",
   "Üyelik İptal ve İade Koşulları": "Membership Cancellation and Refund Terms",
   "İptal ve ücret iadesi": "Cancellation and refunds",
-  "İptal & İade": "Cancellation & Refund"
+  "İptal & İade": "Cancellation & Refund",
+  "Hepsi": "All",
+  "Teslim edilenler": "Delivered",
+  "Üretimdekiler": "In production",
+  "Kesinleşmemiş işler": "Unfinalised jobs",
+  "Yalnız teslim edilmiş işler gönderilir": "Only delivered jobs are included",
+  "Yalnız üretimdeki işler gönderilir": "Only jobs in production are included",
+  "Üretimdeki ve teslim edilmiş tüm işler gönderilir": "All jobs, in production and delivered, are included",
+  "Üretimde olanlar": "In production",
+  "Siparişi açmak için satıra dokun": "Tap a row to open the order",
+  "Henüz tamamlanmadı; onaya ve bakiyeye dahil değildir": "Not yet completed; not included in approval or the balance",
+  "Üretimdeki toplam": "Total in production",
+  "Klinik onayındaki hizmet bedelleri ve üretimde olanlar": "Fees awaiting clinic approval and jobs in production",
+  "Genel toplam (üretimdekiler dahil)": "Grand total (incl. in production)",
+  "Ön ekstre kapanış bakiyesi": "Pre-statement closing balance",
+  "üretimde, henüz kesinleşmedi": "in production, not yet finalised",
+  "henüz kesinleşmedi": "not yet finalised",
+  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "Invoices are finalised once approved; jobs in production are invoiced on delivery. VAT on jobs is estimated."
 }

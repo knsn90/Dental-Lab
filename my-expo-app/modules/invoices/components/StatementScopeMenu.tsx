@@ -12,6 +12,7 @@ import { Check } from '../../../core/ui/icons';
 import { autoT } from '../../../core/i18n/autoTranslate';
 import { useInkUI } from '../../../core/theme/inkScale';
 import { GlassTooltip } from '../../../core/ui/GlassTooltip';
+import type { JobFilter } from '../lib/statementJobFilter';
 
 export type StatementScope = 'pre' | 'approved' | 'full';
 export const STATEMENT_SCOPES: readonly StatementScope[] = ['pre', 'approved', 'full'];
@@ -22,7 +23,13 @@ export function scopeLabel(s: StatementScope): string {
 
 export function StatementScopeMenu({
   icon: Icon, label, tooltipTitle, tooltipText, busy, current, preDisabled, onPick, compact,
+  jobFilter, onJobFilter, jobCounts,
 }: {
+  /** Verilirse menünün üstünde "Kesinleşmemiş işler" süzgeci (Hepsi / Teslim edilen / Üretimde).
+   *  Yalnız lab hesap ekstresi verir; diğer kullanımlar değişmez. Ön ekstreyi etkilemez. */
+  jobFilter?: JobFilter;
+  onJobFilter?: (f: JobFilter) => void;
+  jobCounts?: Record<JobFilter, number>;
   icon: React.ComponentType<any>;
   /** Boşsa yalnız ikon (mobil) */
   label?: string;
@@ -42,7 +49,7 @@ export function StatementScopeMenu({
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const ref = useRef<any>(null);
   const web = Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {};
-  const MENU_W = 290;
+  const MENU_W = jobFilter ? 330 : 290;
 
   const openMenu = () => {
     const node = ref.current;
@@ -50,14 +57,14 @@ export function StatementScopeMenu({
     else { setAnchor(null); setOpen(true); }
   };
   const win = Dimensions.get('window');
-  const estH = 3 * 60 + 12;
+  const estH = 3 * 60 + 12 + (jobFilter ? 64 : 0);
   // Tetikleyicinin sağ kenarına yaslı; ekrana sığmazsa sola kaydır, altta yer yoksa üstte aç.
   const left = anchor ? Math.max(8, Math.min(anchor.x + anchor.w - MENU_W, win.width - MENU_W - 8)) : 12;
   const below = anchor ? anchor.y + anchor.h + 6 : 72;
   const top = anchor && below + estH > win.height - 12 ? Math.max(12, anchor.y - estH - 6) : below;
 
   const hintOf = (s: StatementScope) =>
-    s === 'pre' ? (preDisabled ? autoT('Onay bekleyen kalem yok') : autoT('Yalnız klinik onayındaki hizmet bedelleri'))
+    s === 'pre' ? (preDisabled ? autoT('Onay bekleyen kalem yok') : jobFilter ? autoT('Klinik onayındaki hizmet bedelleri ve üretimde olanlar') : autoT('Yalnız klinik onayındaki hizmet bedelleri'))
       : s === 'approved' ? autoT('Yalnız kesinleşmiş hareketler')
         : autoT('Onaylanmış ekstre ve altında onay bekleyenler');
 
@@ -92,6 +99,36 @@ export function StatementScopeMenu({
               shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 10,
             }}
           >
+            {jobFilter && onJobFilter ? (
+              <View style={{ paddingHorizontal: 8, paddingTop: 6, paddingBottom: 8, gap: 6, borderBottomWidth: 1, borderBottomColor: U.hairline, marginBottom: 4 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: U.ink[400] }}>
+                  {autoT('Kesinleşmemiş işler')}
+                </Text>
+                <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: U.ink[100] }}>
+                  {(['all', 'delivered', 'production'] as const).map(f => {
+                    const active = jobFilter === f;
+                    const lbl = f === 'all' ? autoT('Hepsi') : f === 'delivered' ? autoT('Teslim edilen') : autoT('Üretimde');
+                    const n = jobCounts?.[f];
+                    return (
+                      <Pressable
+                        key={f}
+                        onPress={() => onJobFilter(f)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        style={{
+                          flex: active ? 1.55 : 1, alignItems: 'center', paddingHorizontal: active ? 12 : 8, paddingVertical: 8,
+                          borderRadius: 999, backgroundColor: active ? U.segActive : 'transparent', ...web,
+                        }}
+                      >
+                        <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: active ? '700' : '500', color: active ? U.ink[900] : U.ink[500] }}>
+                          {n != null ? `${lbl} · ${n}` : lbl}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
             {STATEMENT_SCOPES.map(s => {
               const disabled = s === 'pre' && !!preDisabled;
               const active = current === s;

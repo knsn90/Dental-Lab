@@ -11389,5 +11389,22 @@
   "Üyelik satış koşulları": "شرایط فروش عضویت",
   "Üyelik İptal ve İade Koşulları": "شرایط لغو و بازپرداخت عضویت",
   "İptal ve ücret iadesi": "لغو و بازپرداخت",
-  "İptal & İade": "لغو و بازپرداخت"
+  "İptal & İade": "لغو و بازپرداخت",
+  "Hepsi": "همه",
+  "Teslim edilenler": "تحویل‌داده‌شده‌ها",
+  "Üretimdekiler": "در حال ساخت",
+  "Kesinleşmemiş işler": "کارهای قطعی‌نشده",
+  "Yalnız teslim edilmiş işler gönderilir": "فقط کارهای تحویل‌داده‌شده ارسال می‌شود",
+  "Yalnız üretimdeki işler gönderilir": "فقط کارهای در حال ساخت ارسال می‌شود",
+  "Üretimdeki ve teslim edilmiş tüm işler gönderilir": "همهٔ کارها، در حال ساخت و تحویل‌داده‌شده، ارسال می‌شود",
+  "Üretimde olanlar": "در حال ساخت",
+  "Siparişi açmak için satıra dokun": "برای باز کردن سفارش روی ردیف بزنید",
+  "Henüz tamamlanmadı; onaya ve bakiyeye dahil değildir": "هنوز تکمیل نشده؛ در تأیید و مانده حساب نیست",
+  "Üretimdeki toplam": "جمع در حال ساخت",
+  "Klinik onayındaki hizmet bedelleri ve üretimde olanlar": "هزینه‌های در انتظار تأیید کلینیک و کارهای در حال ساخت",
+  "Genel toplam (üretimdekiler dahil)": "جمع کل (با احتساب موارد در حال تولید)",
+  "Ön ekstre kapanış bakiyesi": "مانده پایانی پیش‌صورت‌حساب",
+  "üretimde, henüz kesinleşmedi": "در حال تولید، هنوز قطعی نشده",
+  "henüz kesinleşmedi": "هنوز قطعی نشده",
+  "Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.": "فاکتورها پس از تأیید قطعی می‌شوند؛ کارهای در حال تولید هنگام تحویل فاکتور می‌شوند. مالیات بر ارزش افزوده کارها تخمینی است."
 }

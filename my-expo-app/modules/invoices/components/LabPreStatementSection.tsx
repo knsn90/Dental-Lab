@@ -11,6 +11,7 @@
  *    kalemleri, itiraz rozetleri, not dizisi (lab yanıtı + Çözüldü), onay geçmişi ve
  *    "Klinik adına onay kaydet". Yazma yalnız canLabWrite(actor, can_manage).
  */
+import type { ProductionState } from '../lib/statementJobFilter';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, useWindowDimensions, Modal, Dimensions } from 'react-native';
 import { AlertTriangle, FileCheck, RefreshCw, Info, Send, ChevronDown, Link2, X } from '../../../core/ui/icons';
@@ -273,7 +274,9 @@ function LinkStatusLine({ clinicId, epoch }: { clinicId: string; epoch: number }
 }
 
 // ─── Alt: çerçeveli bölüm ──────────────────────────────────────────────
-export function LabPreStatementSection({ st, clinicId, clinicName, currency, onApproved, embedded }: {
+export function LabPreStatementSection({ st, clinicId, clinicName, currency, onApproved, embedded, productionByInvoice }: {
+  /** Fatura → iş durumu; verilirse her faturada "Üretimde / Teslim edildi" rozeti (lab hesap ekstresi) */
+  productionByInvoice?: Record<string, ProductionState>;
   st: LabPreStatementState;
   /** Üst kartın ("Kesinleşmemiş kalemler") içinde: kendi çerçevesi, ikonu ve başlığı çizilmez. */
   embedded?: boolean;
@@ -468,6 +471,7 @@ export function LabPreStatementSection({ st, clinicId, clinicName, currency, onA
                     onToggle={() => view.toggle(inv.id)}
                     onItem={it => setNoteItemId(it.id)}
                     onEdit={canWrite ? () => setEditInvoiceId(inv.id) : undefined}
+                    production={productionByInvoice ? (productionByInvoice[inv.id] ?? 'delivered') : undefined}
                   />
                 ))}
               </View>

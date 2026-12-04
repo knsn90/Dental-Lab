@@ -49,6 +49,8 @@ export interface CariLine {
   kind?: 'discount';
   /** Borç satırının fatura indirimi (tutar, layout 'apple' hesap satırı için) */
   discountAmount?: number | null;
+  /** İş durumu rozeti ('apple'): "Üretimde" / "Teslim edildi" — verilirse belge türü etiketinin yerine çizilir */
+  production?: 'production' | 'delivered' | null;
 }
 
 /** İş kalemi. qty/unitPrice/amount verilirse 'apple' düzeni adet × fiyat ve kalem tutarını ayrı sütunda çizer. */
@@ -141,6 +143,8 @@ export interface CariStatementInput {
    * Antetin altında belirgin bant (ör. "Ön ekstre — onay bekliyor"). Verilmezse belge değişmez.
    */
   notice?: { title: string; text?: string } | null;
+  /** 'apple': büyük kapanış bakiyesinin altına küçük açıklama (ör. "₺26.400 üretimde, henüz kesinleşmedi") */
+  heroNote?: string | null;
   /**
    * Hesap Özeti yanında onay karekodu kutusu (4. sütun). qrSvg güvenilir, yerelde üretilmiş SVG'dir
    * (modules/orders/lib/qrSvg.ts) ve kaçışsız basılır. Verilmezse belge değişmez.

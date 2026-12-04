@@ -109,7 +109,16 @@ export function preStatementLines(
   data: PreStatement,
   currency: string,
   mode: 'ozet' | 'ayrintili',
-  opts: { money?: (n: number) => string } = {},
+  opts: {
+    money?: (n: number) => string;
+    /**
+     * Birleşik ön ekstre (kullanıcı 2026-12-03): faturası olmayan işler aynı tabloya tarih sırasıyla katılır;
+     * bakiye ve kapanış HEPSİ DAHİL. Verilmezse çıktı bit bit aynı (klinik paneli / onay bağlantısı).
+     */
+    extra?: Omit<StatementLine, 'balance'>[];
+    /** Verilirse fatura satırına iş durumu rozeti ("Teslim edildi" / "Üretimde") */
+    productionOf?: (invoiceId: string) => 'production' | 'delivered';
+  } = {},
 ): { lines: StatementLine[]; opening: number; closing: number; hideOpening: boolean } {
   const money = opts.money ?? ((n: number) => num(n).toFixed(2));
   const sum = (data.summary ?? []).find((s) => s.currency === currency);
@@ -134,6 +143,7 @@ export function preStatementLines(
       status: 'taslak',
       credit: 0,
       taxRate: rateOf(inv),
+      ...(opts.productionOf ? { production: opts.productionOf(inv.id) } : {}),
     };
     if (mode === 'ozet') {
       // Mevcut ekstreyle aynı (statementDiscount.invoiceDiscountOf): satır indirimi Σ(brüt − net)
@@ -190,10 +200,16 @@ export function preStatementLines(
       });
     }
   }
+  // Birleşik: işler tarih sırasıyla araya (aynı gün önce fatura); sıralama kararlı
+  const extra = opts.extra ?? [];
+  const merged = extra.length === 0 ? rows : [...rows.map((l, i) => ({ l, k: 0, i })), ...extra.map((l, i) => ({ l, k: 1, i }))]
+    .sort((a, b) => String(a.l.date).slice(0, 10).localeCompare(String(b.l.date).slice(0, 10)) || a.k - b.k || a.i - b.i)
+    .map((x) => x.l);
   // Kuruş tamsayısıyla biriktir: kayan nokta kayması bakiyeye girmesin
   let run = Math.round(opening * 100);
-  const lines = rows.map((l) => { run += Math.round(l.debit * 100); return { ...l, balance: run / 100 }; });
-  const closing = r2(opening + num(pendingTotal(invs)[currency]));
+  const lines = merged.map((l) => { run += Math.round(l.debit * 100); return { ...l, balance: run / 100 }; });
+  const extraSum = extra.reduce((s, l) => s + Math.round(num(l.debit) * 100), 0) / 100;
+  const closing = r2(opening + num(pendingTotal(invs)[currency]) + extraSum);
   return { lines, opening, closing, hideOpening };
 }
 

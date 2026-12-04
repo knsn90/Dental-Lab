@@ -82,6 +82,7 @@ export function buildAppleStatementHtml(input: CariStatementInput): string {
   const showVat = !!input.vatSummary;
   const hideOpening = input.hideOpening === true;
   const notice = input.notice ?? null;
+  const heroNote = input.heroNote ?? null;
   const approve = input.approve ?? null;
   const neutral = input.balanceTone === 'neutral';
 
@@ -115,9 +116,16 @@ export function buildAppleStatementHtml(input: CariStatementInput): string {
   };
 
   // Tüm satırlarda aynı olan durum (ör. ön ekstrede hep "Taslak") bilgi taşımaz → gizle
-  const refs = new Set(input.lines.map((l) => l.reference ?? ''));
-  const uniformRef = input.lines.length > 1 && refs.size === 1;
-  const uniformNo = input.lines.length > 1 && new Set(input.lines.map((l) => l.refNo ?? '')).size === 1;
+  // İş durumu rozetli satırlar (birleşik ekstre) bu hesaba girmez: rozet etiketin yerine geçer
+  const plain = input.lines.filter((l) => !l.production);
+  const refs = new Set(plain.map((l) => l.reference ?? ''));
+  const uniformRef = plain.length > 1 && refs.size === 1;
+  const uniformNo = plain.length > 1 && new Set(plain.map((l) => l.refNo ?? '')).size === 1
+    && !input.lines.some((l) => l.production && l.refNo);
+  // Rozet: html2canvas düz <span> dolgusunu metinden ayrı hizalıyor → sabit height/line-height inline-block,
+  // kendi <div>'inde (flex/gap yok). Kâğıt hep açık: sabit renkler.
+  const prodPill = (p: CariLine['production']): string => !p ? ''
+    : `<div class="pp"><span class="${p === 'production' ? 'pp-p' : 'pp-d'}">${esc(p === 'production' ? autoT('Üretimde') : autoT('Teslim edildi'))}</span></div>`;
 
   let sumNet = 0, sumDisc = 0, sumTax = 0;
   const rows = input.lines.map((l) => {
@@ -130,7 +138,7 @@ export function buildAppleStatementHtml(input: CariStatementInput): string {
       ? `<div class="tot credit">− ${esc(money(total))}</div>${isDisc ? `<div class="calc">${esc(autoT('indirim'))}</div>` : ''}`
       : `<div class="tot">${esc(money(total))}</div>${calc ? `<div class="calc">${esc(calc)}</div>` : ''}`;
     return `<tr${isCredit ? ' class="cr"' : ''}>
-      <td class="c-doc"><div class="d">${esc(fmtDate(l.date))}</div>${l.refNo && !uniformNo ? `<div class="no">${esc(l.refNo)}</div>` : ''}${l.reference && !uniformRef ? `<div class="ref">${esc(l.reference)}</div>` : ''}</td>
+      <td class="c-doc"><div class="d">${esc(fmtDate(l.date))}</div>${l.refNo && !uniformNo ? `<div class="no">${esc(l.refNo)}</div>` : ''}${l.production ? prodPill(l.production) : l.reference && !uniformRef ? `<div class="ref">${esc(l.reference)}</div>` : ''}</td>
       <td class="c-desc"><div class="p">${esc(l.counterparty ?? '')}${l.counterpartySub ? ` <span class="o">${esc(l.counterpartySub)}</span>` : ''}</div>${itemsHtml(l)}</td>
       <td class="c-tot">${totalHtml}</td>
 ${wb ? '' : `      <td class="c-bal"><div class="bal">${esc(money(l.balance))}${balanceTag(l.balance)}</div></td>
@@ -218,6 +226,11 @@ ${wb ? '' : `      <td class="c-bal"><div class="bal">${esc(money(l.balance))}${
   .hero .qr svg { width: 58px; height: 58px; display: block; flex: none; }
   .hero .qr .cap { font-size: 7.5px; font-weight: 600; color: var(--label); line-height: 1.3; }
   .hero .qr .url { font-size: 6.5px; color: var(--ter); margin-top: 2px; word-break: break-all; line-height: 1.25; }
+  .hero .hn { font-size: 9px; color: var(--sec); margin-top: 2px; }
+  .pp { margin-top: 3px; }
+  .pp span { display: inline-block; height: 14px; line-height: 14px; padding: 0 6px; border-radius: 7px; font-size: 8px; font-weight: 600; white-space: nowrap; vertical-align: top; }
+  .pp .pp-p { background: #E4EEF8; color: #1F5689; }
+  .pp .pp-d { background: #E3F3EA; color: #1F6B47; }
   .debit { color: var(--debit); } .credit { color: var(--credit); }
   .note { font-size: 9.5px; color: var(--sec); margin-top: 8px; }
   .note b { color: var(--orange); font-weight: 600; }
@@ -276,7 +289,7 @@ ${paper ? '' : `<div class="toolbar">
   <div class="sub">${esc(subLine)}</div>
 
   <div class="hero">
-    <div><div class="k">${esc(closingLbl)}</div><div class="big ${wb ? '' : toneOf(closingVal)}">${esc(money(closingVal))}${closingHint ? `<span class="u">${esc(closingHint)}</span>` : ''}</div></div>
+    <div><div class="k">${esc(closingLbl)}</div><div class="big ${wb ? '' : toneOf(closingVal)}">${esc(money(closingVal))}${closingHint ? `<span class="u">${esc(closingHint)}</span>` : ''}</div>${heroNote ? `<div class="hn">${esc(heroNote)}</div>` : ''}</div>
     <div class="grow"></div>
     ${wb || hideOpening ? '' : stat(L.opening ?? autoT('Açılış'), opening)}
     ${wb ? '' : stat(L.debit ?? autoT('Borç'), totalDebit)}

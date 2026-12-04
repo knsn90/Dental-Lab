@@ -87,6 +87,8 @@ export interface Invoice {
   clinic?:  { id: string; name: string; address?: string | null; phone?: string | null; email?: string | null; vkn?: string | null; tax_office?: string | null } | null;
   work_order?: {
     id: string; order_number: string; patient_name: string | null; delivery_date: string | null;
+    /** İş emri durumu — ekstre "Üretimde / Teslim edildi" ibaresi (yalnız ekstre sorgusu doldurur) */
+    status?: string | null;
     /** Revizyon siparişi: asıl sipariş + sorumlu (ekstre notu) — yalnız ekstre sorgusu doldurur */
     revision_responsible?: string | null;
     revision_of?: { order_number: string } | null;
@@ -134,6 +136,8 @@ export interface UnbilledWorkOrder {
   /** Para birimi → tutar, ör. { "EUR": 7, "TRY": 1250 }. Migration
    *  20260721100000 öncesi kayıtlarda undefined olabilir. */
   totals_by_currency?: Record<string, number>;
+  /** İş emri durumu — yalnız v_statement_open_orders doldurur (ekstre "Üretimde / Teslim edildi") */
+  status?: string | null;
 }
 
 export interface InvoiceItem {

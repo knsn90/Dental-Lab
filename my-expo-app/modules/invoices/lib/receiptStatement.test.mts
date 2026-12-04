@@ -117,3 +117,37 @@ test('formatReceiptCoverage: tam biçim, yalnız alacak, boş', () => {
     'Kapattığı: F-9 50',
   );
 });
+
+import { receiptUnallocatedByCurrency } from './receiptStatement.ts';
+
+// Gerçek vaka (2026-12-04): 42.000 TL nakit, kur 0.018152 → 762.37 EUR baz; 9.900 + 3.080 TL iki TL faturaya.
+const esra = {
+  id: 'e1', base_currency: 'EUR', total_base: 762.37, allocated_base: 235.61,
+  lines: [{ currency: 'TRY', amount: 42000, rate: 0.018152, amount_base: 762.37 }],
+};
+const esraInvs = [inv('TRY', [{ receipt_id: 'e1', amount: 9900 }]), inv('TRY', [{ receipt_id: 'e1', amount: 3080 }])];
+
+test('TL fişin dağıtılmamış kısmı TL ekstresinde TL olarak: tek satır ₺42.000, EUR sekmesinde yok', () => {
+  assert.equal(receiptCreditForCurrency(esra, esraInvs, 'TRY'), 42000);
+  assert.equal(receiptCreditForCurrency(esra, esraInvs, 'EUR'), 0);
+  assert.deepEqual(receiptUnallocatedByCurrency(esra, esraInvs), { TRY: 29020 });
+});
+
+test('kapsam: TL sekmesinde "Alacağa" 29.020 TL', () => {
+  assert.equal(receiptCoverage(esra, esraInvs, 'TRY').credit, 29020);
+  assert.equal(receiptCoverage(esra, esraInvs, 'EUR').credit, 0);
+});
+
+test('satırla açıklanamayan artık baz parada kalır; satırsız eski fiş eskisi gibi', () => {
+  const r = { id: 'x1', base_currency: 'EUR', total_base: 100, allocated_base: 0,
+    lines: [{ currency: 'TRY', amount: 1000, rate: 0.05, amount_base: 50 }] };
+  assert.deepEqual(receiptUnallocatedByCurrency(r, []), { TRY: 1000, EUR: 50 });
+});
+
+test('karma fiş: tavan para birimi sırasıyla (EUR, TRY) dolar, kalan TL kısmen', () => {
+  const r = { id: 'm1', base_currency: 'EUR', total_base: 150, allocated_base: 70,
+    lines: [{ currency: 'EUR', amount: 50, rate: 1, amount_base: 50 }, { currency: 'TRY', amount: 2000, rate: 0.05, amount_base: 100 }] };
+  // EUR 50 tamamen ödenmiş (çapraz değil, aynı para), TRY'den 400 TL ödenmiş → kalan 1600 TL = 80 EUR = tavan
+  const invs = [inv('EUR', [{ receipt_id: 'm1', amount: 50 }]), inv('TRY', [{ receipt_id: 'm1', amount: 400 }])];
+  assert.deepEqual(receiptUnallocatedByCurrency(r, invs), { TRY: 1600 });
+});
