@@ -208,6 +208,9 @@ async function callClaudePdf(pdfBase64: string, apiKey: string, prompt: string, 
       body: JSON.stringify({
         model: 'claude-sonnet-5-5',
         max_tokens: maxTokens,
+        // Çıkarım işi: düşünme kapalı (eski sonnet-4-5 davranışı; hızlı, max_tokens'i yemez).
+        // Sonnet 5.5'te `disabled` 400 verir → `between_tools` (yalnız effort high ve altı).
+        thinking: { type: 'between_tools' },
         messages: [{
           role: 'user',
           content: [
@@ -224,7 +227,15 @@ async function callClaudePdf(pdfBase64: string, apiKey: string, prompt: string, 
   }
   if (!resp || !resp.ok) throw new Error(`Claude API error ${lastErr}`);
   const json = await resp.json();
-  return json?.content?.[0]?.text ?? '';
+  // Yanıtın TÜM metin blokları: düşünen modellerde content[0] bir `thinking` bloğudur (boş metin) —
+  // yalnız ilkini okumak "JSON çıkarılamadı" verdi (2026-12-04, sonnet-4-5 → 5-5 geçişi).
+  const text = (json?.content ?? [])
+    .filter((b: any) => b?.type === 'text')
+    .map((b: any) => String(b.text ?? ''))
+    .join('');
+  if (!text && json?.stop_reason === 'max_tokens') throw new Error('Model yanıtı sınıra takıldı (max_tokens)');
+  if (!text && json?.stop_reason === 'refusal') throw new Error('Model isteği reddetti');
+  return text;
 }
 
 async function parseWithClaude(pdfBase64: string, apiKey: string): Promise<ParsedInvoice | null> {

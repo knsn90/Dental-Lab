@@ -23,10 +23,10 @@ async function callClaude(apiKey: string, prompt: string, maxTokens = 2200): Pro
       body: JSON.stringify({
         model: 'claude-sonnet-5-5',
         max_tokens: maxTokens,
-        messages: [
-          { role: 'user', content: prompt },
-          { role: 'assistant', content: '{' }, // JSON'a zorla (prefill)
-        ],
+        // Sonnet 5.5: assistant prefill ('{') 400 verir ve `disabled` düşünme de 400 → düşünme
+        // `between_tools` ile kapalı; JSON'u prompt + extractJson garanti eder (2026-12-04).
+        thinking: { type: 'between_tools' },
+        messages: [{ role: 'user', content: prompt }],
       }),
     });
     if (resp.ok) break;
@@ -36,7 +36,10 @@ async function callClaude(apiKey: string, prompt: string, maxTokens = 2200): Pro
   }
   if (!resp || !resp.ok) throw new Error(`Claude API error ${lastErr}`);
   const json = await resp.json();
-  return '{' + (json?.content?.[0]?.text ?? '');
+  return (json?.content ?? [])
+    .filter((b: any) => b?.type === 'text')
+    .map((b: any) => String(b.text ?? ''))
+    .join('');
 }
 
 function buildPrompt(answers: Record<string, unknown>, stations: string[], skills: string[]): string {

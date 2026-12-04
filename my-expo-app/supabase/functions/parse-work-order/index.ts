@@ -130,7 +130,15 @@ async function callClaude(
   }
   if (!resp || !resp.ok) throw new Error(`Claude API error ${lastErr}`);
   const json = await resp.json();
-  return json?.content?.[0]?.text ?? '';
+  // Yanıtın TÜM metin blokları: düşünen modellerde content[0] bir `thinking` bloğudur (boş metin) —
+  // yalnız ilkini okumak "JSON çıkarılamadı" verdi (2026-12-04, sonnet-4-5 → 5-5 geçişi).
+  const text = (json?.content ?? [])
+    .filter((b: any) => b?.type === 'text')
+    .map((b: any) => String(b.text ?? ''))
+    .join('');
+  if (!text && json?.stop_reason === 'max_tokens') throw new Error('Model yanıtı sınıra takıldı (max_tokens)');
+  if (!text && json?.stop_reason === 'refusal') throw new Error('Model isteği reddetti');
+  return text;
 }
 
 // ── Yapısal çıktı şeması (tool_use) ──────────────────────────────────────────
