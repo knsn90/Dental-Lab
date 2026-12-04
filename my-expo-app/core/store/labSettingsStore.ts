@@ -62,6 +62,8 @@ export interface LabSettings {
   pre_statement_pdf_format?: 'ozet' | 'ayrintili';
   // e-Fatura (Luca) satır biçimi: her kalem ayrı ya da aynı hizmetler birleşik (DB varsayılanı 'kalem')
   efatura_line_mode?: EFaturaLineMode;
+  // Fişlerde (gönderi / iş emri / prova) hasta adı biçimi (DB varsayılanı 'initials')
+  patient_name_print?: PatientNamePrint;
 
   created_at: string;
   updated_at: string;
@@ -71,6 +73,7 @@ export type PaymentReminderChannel = 'in_app' | 'email' | 'whatsapp';
 export type PaymentReminderTone    = 'gentle' | 'standard' | 'firm';
 export type TechNameVisibility     = 'full' | 'first' | 'hidden';
 export type EFaturaLineMode        = 'kalem' | 'birlesik';
+export type PatientNamePrint       = 'initials' | 'hidden' | 'first_name';
 
 // ── Defaults ────────────────────────────────────────────────────────────
 const DEFAULTS: Omit<LabSettings, 'id' | 'lab_id' | 'created_at' | 'updated_at'> = {
@@ -188,4 +191,10 @@ export function usePreStatementPdfFormat(): 'ozet' | 'ayrintili' {
 /** e-Fatura satır biçimi ayarı (ayarlar yüklenmemişken 'kalem' = bugünkü akış). */
 export function useEFaturaLineMode(): EFaturaLineMode {
   return useLabSettingsStore(s => (s.settings?.efatura_line_mode === 'birlesik' ? 'birlesik' : 'kalem'));
+}
+
+/** Fişlerde hasta adı biçimi — React dışından (yazdırma kurucuları). Yüklenmemişse 'initials' = eski davranış. */
+export function getPatientNamePrint(): PatientNamePrint {
+  const v = useLabSettingsStore.getState().settings?.patient_name_print;
+  return v === 'hidden' || v === 'first_name' ? v : 'initials';
 }

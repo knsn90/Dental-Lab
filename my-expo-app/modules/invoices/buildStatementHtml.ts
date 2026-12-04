@@ -91,6 +91,8 @@ export interface StatementLine {
   discountBase?: number;
   /** İndirim satırının türü: İND (ekstre indirimi) ya da DZ (düzeltme belgesi) */
   docKind?: 'IND' | 'DZ';
+  /** Kesinleşmemiş iş satırı: "Üretimde" / "Teslim edildi" rozeti (lib/statementProductionLines) */
+  production?: 'production' | 'delivered' | null;
 }
 
 /**
@@ -225,6 +227,8 @@ export function buildStatementHtml(
     workBreakdown?: boolean;
     /** Cari Bilgileri kartında klinik adının altına yazılan satırlar (ör. tek hekim: "Hekim · Dt. X") */
     holderLines?: string[];
+    /** Kapanış bakiyesinin altındaki küçük not (üretimdekiler dahil birleşik ekstre) */
+    heroNote?: string;
   } = {},
 ): string {
   const vat = statementVatSummary(lines);
@@ -304,6 +308,7 @@ export function buildStatementHtml(
     ...(l.type === 'invoice' && l.items?.length ? { items: l.items } : {}),
     // 'apple' düzeninde toplamın altındaki "tutar − indirim + KDV" hesabı için
     ...(l.type === 'invoice' && Number(l.discount) > 0 ? { discountAmount: Number(l.discount) } : {}),
+    ...(l.production ? { production: l.production } : {}),
   }));
 
   return buildCariStatementHtml({
@@ -342,5 +347,6 @@ export function buildStatementHtml(
     ...(opts.hideOpening ? { hideOpening: true } : {}),
     ...(opts.paper ? { paper: true } : {}),
     ...(opts.workBreakdown ? { workBreakdown: true } : {}),
+    ...(opts.heroNote ? { heroNote: opts.heroNote } : {}),
   });
 }

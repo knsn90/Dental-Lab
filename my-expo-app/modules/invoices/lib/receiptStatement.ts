@@ -4,7 +4,9 @@
 //
 // Ekstre para birimi başına yürür. Fişin o paradaki alacağı:
 //   • bu paradaki faturalara dağıtılan tutar (faturanın KENDİ parasıyla — TL borcu TL ödeme düşer), +
-//   • baz para birimi ekstresindeyse dağıtılmamış kalan alacak (total_base − allocated_base).
+//   • dağıtılmamış kalan alacak, PARANIN ALINDIĞI para biriminde (fiş satırı − bu paradaki ödemeler,
+//     fişin kendi kuruyla; SQL _receipt_open_lines ile aynı kural). Satırla açıklanamayan artık (satırsız
+//     eski fiş) baz para biriminde. Kullanıcı 2026-12-04: 42.000 TL fiş → TL ekstresinde ₺42.000.
 // Fişten gelen fatura-başı ödemeler ekstrede ayrıca yazılmaz (buildStatementLines receipt_id'lileri atlar).
 
 export interface ReceiptForStatement {
@@ -12,7 +14,10 @@ export interface ReceiptForStatement {
   base_currency?: string | null;
   total_base: number | string;
   allocated_base: number | string;
+  lines?: { currency: string; amount: number | string; rate: number | string; amount_base?: number | string | null }[] | null;
 }
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface InvoiceForStatement {
   id?: string;
@@ -23,30 +28,66 @@ export interface InvoiceForStatement {
   payments?: { receipt_id?: string | null; amount: number | string }[] | null;
 }
 
+const sumReceiptPays = (r: ReceiptForStatement, invoices: InvoiceForStatement[], ccy: string): number => {
+  let sum = 0;
+  for (const inv of invoices) {
+    if ((inv.currency || 'TRY') !== ccy || inv.status === 'iptal') continue;
+    for (const p of inv.payments ?? []) if (p.receipt_id === r.id) sum += Number(p.amount) || 0;
+  }
+  return sum;
+};
+
+/**
+ * Fişin dağıtılmamış alacağı, para birimi başına (o paranın kendi tutarıyla). SQL _receipt_open_lines +
+ * v_clinic_balance_ccy ile birebir: satır parası başına kalan = Σsatır − bu fişin o paradaki ödemeleri,
+ * fişin kuruyla baza çevrilip para birimi sırasıyla dağıtılmamış baza (tavan) sığdırılır; artık baz parada.
+ */
+export function receiptUnallocatedByCurrency(
+  r: ReceiptForStatement,
+  invoices: InvoiceForStatement[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const u = Math.max(0, (Number(r.total_base) || 0) - (Number(r.allocated_base) || 0));
+  if (u <= 0.004) return out;
+  const groups = new Map<string, { amt: number; base: number }>();
+  for (const l of r.lines ?? []) {
+    const amt = Number(l.amount) || 0; const rate = Number(l.rate) || 0;
+    if (amt <= 0 || rate <= 0) continue;
+    const base = l.amount_base != null && l.amount_base !== '' ? Number(l.amount_base) || 0 : r2(amt * rate);
+    const g = groups.get(l.currency) ?? { amt: 0, base: 0 };
+    g.amt += amt; g.base += base; groups.set(l.currency, g);
+  }
+  let left = u;
+  for (const ccy of [...groups.keys()].sort()) {
+    const g = groups.get(ccy)!;
+    const rt = g.base / g.amt;
+    const remAmt = Math.max(0, g.amt - sumReceiptPays(r, invoices, ccy));
+    const rb = r2(remAmt * rt);
+    const cb = Math.max(0, Math.min(rb, left));
+    if (cb <= 0 || remAmt <= 0) continue;
+    out[ccy] = r2((out[ccy] ?? 0) + (cb >= rb ? remAmt : r2(cb / rt)));
+    left = r2(left - cb);
+  }
+  if (left > 0.004) {
+    const base = r.base_currency || '';
+    out[base] = r2((out[base] ?? 0) + left);
+  }
+  return out;
+}
+
 export function receiptCreditForCurrency(
   r: ReceiptForStatement,
   invoices: InvoiceForStatement[],
   ccy: string,
 ): number {
-  let sum = 0;
-  for (const inv of invoices) {
-    if ((inv.currency || 'TRY') !== ccy || inv.status === 'iptal') continue;
-    for (const p of inv.payments ?? []) {
-      if (p.receipt_id === r.id) sum += Number(p.amount) || 0;
-    }
-  }
-  if ((r.base_currency || '') === ccy) {
-    sum += Math.max(0, (Number(r.total_base) || 0) - (Number(r.allocated_base) || 0));
-  }
+  const sum = sumReceiptPays(r, invoices, ccy) + (receiptUnallocatedByCurrency(r, invoices)[ccy] ?? 0);
   return Math.round(sum * 100) / 100;
 }
 
 export interface ReceiptCoverageItem { invoiceNo: string; issueDate: string | null; amount: number }
 export interface ReceiptCoverage { items: ReceiptCoverageItem[]; credit: number }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Fişin "kapattığı": bu paradaki (iptal olmayan) faturalara fatura başına düşen tutar + baz sekmesinde dağıtılmamış alacak. */
+/** Fişin "kapattığı": bu paradaki (iptal olmayan) faturalara fatura başına düşen tutar + bu paradaki dağıtılmamış alacak. */
 export function receiptCoverage(
   r: ReceiptForStatement,
   invoices: InvoiceForStatement[],
@@ -60,9 +101,7 @@ export function receiptCoverage(
     if (sum > 0) items.push({ invoiceNo: inv.invoice_number || inv.id || String(idx + 1), issueDate: inv.issue_date ?? null, amount: r2(sum) });
   });
   items.sort((a, b) => (a.issueDate ?? '9999').localeCompare(b.issueDate ?? '9999') || a.invoiceNo.localeCompare(b.invoiceNo));
-  const credit = (r.base_currency || '') === ccy
-    ? r2(Math.max(0, (Number(r.total_base) || 0) - (Number(r.allocated_base) || 0)))
-    : 0;
+  const credit = receiptUnallocatedByCurrency(r, invoices)[ccy] ?? 0;
   return { items, credit };
 }
 

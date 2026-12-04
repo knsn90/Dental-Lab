@@ -54,6 +54,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   change_request:   'Değişiklik talebi',
   cancel_request:   'İptal talebi',
   payment:          'Tahsilat',
+  invoice:          'Fatura',
 };
 
 /** Aşama/iş durumu kodları — STATUS_TONES'ta olmayan teknik değerler. */
@@ -66,6 +67,11 @@ const EXTRA_STATUS: Record<string, string> = {
   asamada:      'Üretim Aşamasında',
   planlandi:    'Planlandı',
   makine_bekliyor: 'Makine bekliyor',
+  // Fatura durumları (fatura değişiklik kaydı)
+  taslak:       'Taslak',
+  kesildi:      'Kesildi',
+  kismi_odendi: 'Kısmi ödendi',
+  odendi:       'Ödendi',
 };
 
 /** Durum kodunu insan diline çevirir; bilinmiyorsa kodu olduğu gibi verir. */
@@ -91,6 +97,13 @@ const KEY_LABEL: Record<string, string> = {
   target_type:   'Hedef rol',
   order_id:      'Sipariş kaydı',
   reversed_movement_id: 'Geri alınan hareket',
+  // Fatura değişiklik kaydı
+  invoice_no:     'Fatura no',
+  invoice_status: 'Fatura durumu',
+  clinic:         'Klinik',
+  line:           'Kalem',
+  currency:       'Para birimi',
+  total:          'Toplam',
 };
 
 /** Sipariş düzenlemesindeki `fields` anlık görüntüsünün alan adları. */
@@ -118,6 +131,21 @@ const FIELD_LABEL: Record<string, string> = {
   implant_teeth:       'İmplant dişleri',
   implant_details:     'İmplant ayrıntısı',
   status:              'Durum',
+  // Fatura / fatura kalemi değişikliği
+  invoice_number:      'Fatura no',
+  issue_date:          'Fatura tarihi',
+  due_date:            'Vade tarihi',
+  tax_rate:            'KDV oranı',
+  invoice_discount:    'Fatura indirimi',
+  currency:            'Para birimi',
+  rate_at_time:        'Kur',
+  invoice_notes:       'Fatura notu',
+  clinic_id:           'Klinik',
+  invoice_doctor:      'Hekim',
+  description:         'Açıklama',
+  quantity:            'Adet',
+  unit_price:          'Birim fiyat',
+  line_discount:       'Kalem indirimi',
 };
 
 const ITEM_OP: Record<string, string> = { added: 'Eklendi', removed: 'Çıkarıldı', changed: 'Değişti' };
@@ -160,6 +188,7 @@ function fmtValue(key: string, v: any): string {
   }
   if (key === 'type') return s === 'OUT' ? 'Çıkış' : s === 'IN' ? 'Giriş' : s;
   if (key === 'target_type') return ROLE_TR[s] ?? s;
+  if (key === 'invoice_status') return autoT(statusLabel(s));
   return s;
 }
 

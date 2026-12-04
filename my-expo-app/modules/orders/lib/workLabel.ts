@@ -34,6 +34,30 @@ export function patientInitials(name: string | null | undefined): string {
   return `${words[0]}. ${words[words.length - 1]}.`;
 }
 
+// ── Fişte hasta adı biçimi (lab ayarı) ────────────────────────────────────
+// lab_settings.patient_name_print: gönderi fişi, iş emri etiketi ve prova fişinde
+// hasta adı nasıl basılsın.
+//   initials    → "A. S."      (varsayılan — eski davranış)
+//   hidden      → basılmaz
+//   first_name  → "Arzu S."    (ad(lar) tam, soyadın baş harfi)
+export type PatientNamePrint = 'initials' | 'hidden' | 'first_name';
+export const PATIENT_NAME_PRINT_MODES: readonly PatientNamePrint[] = ['initials', 'hidden', 'first_name'];
+export const DEFAULT_PATIENT_NAME_PRINT: PatientNamePrint = 'initials';
+
+export function readPatientNamePrint(raw: unknown): PatientNamePrint {
+  return (PATIENT_NAME_PRINT_MODES as readonly unknown[]).includes(raw) ? (raw as PatientNamePrint) : DEFAULT_PATIENT_NAME_PRINT;
+}
+
+/** Ayara göre fişe basılacak hasta adı; '' = basılmaz. */
+export function patientPrintName(name: string | null | undefined, mode: PatientNamePrint = DEFAULT_PATIENT_NAME_PRINT): string {
+  if (mode === 'hidden') return '';
+  if (mode === 'initials') return patientInitials(name);
+  const words = String(name ?? '').trim().split(/\s+/).filter(w => LETTER.test(w));
+  if (words.length === 0) return '';
+  if (words.length === 1) return words[0];
+  return `${words.slice(0, -1).join(' ')} ${firstLetter(words[words.length - 1])}.`;
+}
+
 // ── FDI çeyrekleri ────────────────────────────────────────────────────────
 // Etikette diş haçı hekimin baktığı yönde çizilir: üst satır sağ-üst (Q1) |
 // sol-üst (Q2), alt satır sağ-alt (Q4) | sol-alt (Q3). Sağ çeyreklerde orta hat

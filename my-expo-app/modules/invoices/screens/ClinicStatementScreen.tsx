@@ -25,25 +25,29 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { withEffectiveDiscounts } from '../lib/correctionDoc';
-import { fetchInvoicesForClinic, fetchClinicBalance, fetchUnbilledWorkOrders, createInvoiceFromOrder, fetchClinicPriceCurrency, fetchClinicReceipts, fetchStatementDiscounts, deleteStatementDiscount, fetchInvoiceItemDetails } from '../api';
+import { fetchInvoicesForClinic, fetchClinicBalance, fetchStatementOpenOrders, createInvoiceFromOrder, fetchClinicPriceCurrency, fetchClinicReceipts, fetchStatementDiscounts, deleteStatementDiscount, fetchInvoiceItemDetails, fetchOpenOrderItems } from '../api';
+import { openOrderLines, mergePendingLines, linesDebit, type OpenOrderForLines, type OpenOrderItem, type PendingLine } from '../lib/statementProductionLines';
 import { buildStatementLines, buildStatementHtml } from '../buildStatementHtml';
 import { statementVatSummary } from '../lib/statementVat';
 import { StatementVatSummary } from '../components/StatementVatSummary';
 import { StatementPrefsModal } from '../components/StatementPrefsModal';
 import { buildPendingAppendixHtml, appendBeforeBody, type PendingAppendixRow } from '../lib/pendingAppendixHtml';
 import { buildPreStatementSummaryHtml, buildPreStatementDetailHtml } from '../buildPreStatementHtml';
-import { scopeToDoctor } from '../lib/preStatementPdf';
+import { scopeToDoctor, preStatementLines } from '../lib/preStatementPdf';
 import { patientLabel } from '../lib/preStatement';
 import { doctorNamesOf } from '../components/PreStatementPdfButton';
 import { StatementScopeMenu, type StatementScope } from '../components/StatementScopeMenu';
 import { downloadHtmlPdf, printHtmlDirect } from '../../../core/print/exportHtmlPdf';
 import { readPrintPref, writePrintPref } from '../../../core/print/printPrefs';
-import { usePreStatementPdfFormat } from '../../../core/store/labSettingsStore';
+import { usePreStatementPdfFormat, useLabSettingsStore } from '../../../core/store/labSettingsStore';
+import { printLocale } from '../../../core/i18n/printLocale';
 import { useStatementPrefs } from '../hooks/useStatementPrefs';
 import { applyStatementPrefs } from '../lib/statementPrefs';
 import { statementPeriodTotals, lineDelta } from '../lib/statementTotals';
 import { receiptCreditForCurrency, receiptCoverage, formatReceiptCoverage, receiptVoucherNo, receiptDepositLabel } from '../lib/receiptStatement';
 import { revisionDetail } from '../lib/statementRevision';
+import { ProductionChip } from '../components/ProductionChip';
+import { productionStateOf, filterByJobState, type ProductionState, type JobFilter } from '../lib/statementJobFilter';
 import { buildReceiptVoucherHtml } from '../buildReceiptVoucherHtml';
 import { ClinicReceiptModal } from '../components/ClinicReceiptModal';
 import { StatementDiscountModal } from '../components/StatementDiscountModal';
@@ -136,6 +140,10 @@ type PendingRow = {
   subtitle: string;
   date: string | null;
   amount: number;
+  /** "Üretimde" / "Teslim edildi" ibaresi (iş emri durumundan) */
+  production: ProductionState;
+  /** Ön ekstre PDF'inin hekim süzgeci için */
+  doctorName?: string | null;
 };
 
 function unbilledTotals(o: UnbilledWorkOrder): Record<string, number> {
@@ -397,9 +405,10 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
     Promise.all([
       fetchInvoicesForClinic(clinicId),
       fetchClinicBalance(clinicId),
-      // Teslim edilmiş ama faturaya bağlanmamış işler — lab tarafı (faturalama).
+      // Faturaya bağlanmamış TÜM işler (sipariş açılır açılmaz; üretimdekiler dahil) — lab tarafı.
+      // Bakiyeye dahil değil; "Kesinleşmemiş kalemler"de "Üretimde / Teslim edildi" ibaresiyle durur.
       // Klinik/hekim kendi ekstresinde bu bölüm gizli → RLS'e takılmamak için hiç çekme.
-      selfView ? Promise.resolve({ data: [] as UnbilledWorkOrder[] }) : fetchUnbilledWorkOrders(clinicId),
+      selfView ? Promise.resolve({ data: [] as UnbilledWorkOrder[] }) : fetchStatementOpenOrders(clinicId),
       // Varsayılan sekmenin ilk tercihi; başarısız olursa null döner ve
       // aşağıdaki sıralama bir sonraki ölçüte düşer.
       fetchClinicPriceCurrency(clinicId).catch(() => null),
@@ -511,18 +520,26 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
   // DİKKAT: bu tutar BAKİYE'ye eklenmez — bakiye yalnız kesilmiş faturaları
   // ifade eder; potansiyel geliri oraya karıştırmak muhasebeyi bozar.
   const pendingRows = useMemo<PendingRow[]>(() => {
-    // (a) Hiç faturası olmayan teslim edilmiş işler
+    // (a) Hiç faturası olmayan işler — sipariş açılır açılmaz (üretimdekiler dahil)
     const fromOrders: PendingRow[] = unbilled
-      .map(o => ({
-        key: `wo:${o.work_order_id}`,
-        kind: 'order' as const,
-        workOrderId: o.work_order_id,
-        title: o.patient_name || 'İsimsiz hasta',
-        ref: o.order_number,
-        subtitle: [o.work_type, o.doctor_name].filter(Boolean).join(' · '),
-        date: (o.delivered_at ?? o.delivery_date)?.slice(0, 10) ?? null,
-        amount: Number(unbilledTotals(o)[selectedCcy]) || 0,
-      }))
+      .map(o => {
+        const production = productionStateOf(o.status);
+        return {
+          key: `wo:${o.work_order_id}`,
+          kind: 'order' as const,
+          workOrderId: o.work_order_id,
+          title: o.patient_name || 'İsimsiz hasta',
+          ref: o.order_number,
+          subtitle: [o.work_type, o.doctor_name].filter(Boolean).join(' · '),
+          // Üretimdeki iş açılış tarihiyle, teslim edilen teslim tarihiyle sıralanır
+          date: (production === 'delivered'
+            ? (o.delivered_at ?? o.delivery_date ?? o.created_at)
+            : o.created_at)?.slice(0, 10) ?? null,
+          amount: Number(unbilledTotals(o)[selectedCcy]) || 0,
+          production,
+          doctorName: o.doctor_name,
+        };
+      })
       .filter(r => r.amount > 0);
 
     // (b) Oluşturulmuş ama henüz kesilmemiş taslak faturalar
@@ -535,6 +552,7 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
       subtitle: [inv.work_order?.order_number, inv.doctor?.full_name].filter(Boolean).join(' · '),
       date: inv.issue_date ?? null,
       amount: Number(inv.total) || 0,
+      production: productionStateOf(inv.work_order?.status),
     }));
 
     return [...fromDrafts, ...fromOrders]
@@ -554,6 +572,12 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
     if (openingKey) return;
     if (row.kind === 'draft') {
       router.push(`/${panelBase}/invoice/${row.invoiceId}` as any);
+      return;
+    }
+    // Üretimdeki iş: siparişi aç. Taslak hizmet bedeli ÜRETİLMEZ — yarım iş klinik onayına /
+    // ay sonu gönderimine karışmasın; teslimde otomatik taslak zaten oluşur.
+    if (row.production === 'production') {
+      router.push(`/${panelBase}/order/${row.workOrderId}` as any);
       return;
     }
     setOpeningKey(row.key);
@@ -745,6 +769,13 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
 
   // ── Print / PDF ────────────────────────────────────────
   /** PDF'in sonuna eklenecek kesinleşmemiş kalemler (seçili dövizde): ön ekstre + taslak/faturasız işler. */
+  /** Onaydaki taslak faturaların iş durumu → "Üretimde / Teslim edildi" (Onayda sekmesi + PDF). */
+  const productionByInvoice = useMemo<Record<string, ProductionState>>(() => {
+    const m: Record<string, ProductionState> = {};
+    for (const i of invoices) m[i.id] = productionStateOf(i.work_order?.status);
+    return m;
+  }, [invoices]);
+
   const pdfPendingRows = useMemo<PendingAppendixRow[]>(() => {
     const out: PendingAppendixRow[] = [];
     if (preSt.data?.enabled) {
@@ -764,15 +795,58 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
           })),
           status: 'awaiting',
           amount: Number(inv.total) || 0,
+          production: productionByInvoice[inv.id] ?? 'delivered',
         });
       }
     }
     // Faturasız işler yalnız lab'da (klinik kendi ekstresinde görmez)
     if (!selfView) for (const r of pendingRows) {
-      out.push({ ref: r.ref, date: r.date, description: [r.title, r.subtitle].filter(Boolean).join(' · '), status: 'draft', amount: r.amount });
+      out.push({ ref: r.ref, date: r.date, description: [r.title, r.subtitle].filter(Boolean).join(' · '), status: r.kind === 'draft' ? 'draft' : 'order', amount: r.amount, production: r.production });
     }
     return out;
-  }, [selfView, preSt.data, selectedCcy, pendingRows]);
+  }, [selfView, preSt.data, selectedCcy, pendingRows, productionByInvoice]);
+  /** Çıktı süzgeci (PDF/Yazdır): kesinleşmemiş işlerden hangileri gitsin — Hepsi / Teslim edilenler /
+   *  Üretimdekiler. Kliniğe göre değiştiği için kalıcı değil, her açılışta "Hepsi". */
+  const [jobFilter, setJobFilter] = useState<JobFilter>('all');
+  const pdfPendingShown = useMemo(() => filterByJobState(pdfPendingRows, jobFilter), [pdfPendingRows, jobFilter]);
+  const jobCounts = useMemo<Record<JobFilter, number>>(() => ({
+    all: pdfPendingRows.length,
+    delivered: filterByJobState(pdfPendingRows, 'delivered').length,
+    production: filterByJobState(pdfPendingRows, 'production').length,
+  }), [pdfPendingRows]);
+
+  // Birleşik PDF (kullanıcı 2026-12-03 "iki tabloyu birleştir"): faturası olmayan işlerin KDV'si tahmini —
+  // labın varsayılan oranı (fatura kesilince DB de bunu yazar; ayar yoksa DB gibi %20).
+  const labTaxRate = useLabSettingsStore(s => s.settings?.default_tax_rate);
+  const labDefaultCcy = useLabSettingsStore(s => s.settings?.default_currency);
+  const taxRateForOrders = labTaxRate == null ? 20 : Number(labTaxRate) || 0;
+  /** Faturası olmayan iş satırlarının kalemleri (seçili döviz) — PDF anında çekilir. */
+  const loadOpenOrders = useCallback(async (rows: PendingRow[]): Promise<OpenOrderForLines[]> => {
+    const orders = rows.filter(r => r.kind === 'order' && r.workOrderId);
+    if (orders.length === 0) return [];
+    const items = await fetchOpenOrderItems(orders.map(r => r.workOrderId as string));
+    const byWo = new Map<string, OpenOrderItem[]>();
+    for (const it of items) {
+      // v_statement_open_orders ile aynı: kalem dövizi yoksa lab varsayılanı
+      if ((it.currency || labDefaultCcy || 'TRY') !== selectedCcy) continue;
+      const arr = byWo.get(it.work_order_id) ?? [];
+      arr.push({ name: it.name, qty: Number(it.quantity) || 0, price: Number(it.price) || 0 });
+      byWo.set(it.work_order_id, arr);
+    }
+    const woMap = new Map(unbilled.map(o => [o.work_order_id, o]));
+    return orders.map(r => {
+      const o = woMap.get(r.workOrderId as string);
+      return {
+        workOrderId: r.workOrderId as string,
+        orderNo: r.ref || null,
+        patientName: o?.patient_name ?? null,
+        doctorName: o?.doctor_name ?? r.doctorName ?? null,
+        date: r.date,
+        production: r.production,
+        items: byWo.get(r.workOrderId as string) ?? [],
+      };
+    });
+  }, [unbilled, selectedCcy, labDefaultCcy]);
 
   const handlePrint = useCallback(async (withPending: boolean = false, action: 'pdf' | 'print' = 'print', detail: boolean = false) => {
     setExporting(true);
@@ -798,20 +872,62 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
         }
         lines = shown.map(l => (l.type === 'invoice' && l.id && byInv.has(l.id) ? { ...l, items: byInv.get(l.id) } : l));
       }
-      const appendixRows = detail ? pdfPendingRows : pdfPendingRows.map(({ items: _i, ...rest }) => rest);
+      // Lab (selfView değil): kesinleşmemiş işler AYNI tabloya tarih sırasıyla katılır, bakiye HEPSİ DAHİL
+      // (kullanıcı 2026-12-03). Klinik/hekim kendi ekstresinde eski ayrı bölüm kalır.
+      const mergeMode = withPending && !selfView;
+      let extra: PendingLine[] = [];
+      if (mergeMode) {
+        const keep = (p: ProductionState) => jobFilter === 'all' || jobFilter === p;
+        // (a) Onaydaki faturalar — ön ekstreyle aynı satır kuralı (fatura başına satır, kalemler altında)
+        if (preSt.data?.enabled) {
+          const invs = (preSt.data.invoices ?? []).filter(i => (i.currency || 'TRY') === selectedCcy
+            && keep(productionByInvoice[i.id] ?? 'delivered'));
+          if (invs.length) {
+            const r = preStatementLines({ ...preSt.data, invoices: invs }, selectedCcy, 'ozet', {
+              money: (n: number) => fmtMoney(n, selectedCcy),
+              productionOf: (id: string) => productionByInvoice[id] ?? 'delivered',
+            });
+            extra.push(...r.lines.map(({ balance: _b, ...l }) => (detail ? l : { ...l, items: undefined })));
+          }
+        }
+        // (b) Taslak faturalar (onay akışı kapalıyken) — kendi tutarı/KDV'siyle
+        const draftIds = new Set(pendingRows.filter(r => r.kind === 'draft' && keep(r.production)).map(r => r.invoiceId));
+        const drafts = draftInvoices.filter(i => draftIds.has(i.id));
+        for (const l of buildStatementLines(drafts, { original: true })) {
+          if (l.type !== 'invoice') continue;
+          const { balance: _b, ...rest } = l;
+          extra.push({ ...rest, production: productionByInvoice[l.id as string] ?? 'delivered' });
+        }
+        // (c) Faturası olmayan işler — kalem × fiyat, KDV tahmini
+        const orders = await loadOpenOrders(pendingRows.filter(r => r.kind === 'order' && keep(r.production)));
+        const ol = openOrderLines(orders, taxRateForOrders, 'ozet', (n: number) => fmtMoney(n, selectedCcy));
+        extra.push(...(detail ? ol : ol.map(l => ({ ...l, items: undefined }))));
+        if (!prefs.vat) extra = extra.map(l => ({ ...l, tax: undefined }));
+        lines = mergePendingLines(lines, extra, periodTotals.opening);
+      }
+      const extraDebit = linesDebit(extra);
+      const extraProd = linesDebit(extra.filter(l => l.production === 'production'));
+      const appendixRows = detail ? pdfPendingShown : pdfPendingShown.map(({ items: _i, ...rest }) => rest);
       const baseHtml = buildStatementHtml(
         clinicInfo?.clinic_name ?? 'Klinik',
         lines,
         lab,
         { from: dateFrom || undefined, to: dateTo || undefined },
         selectedCcy,
-        periodTotals,
+        mergeMode ? { opening: periodTotals.opening, closing: periodTotals.closing + extraDebit } : periodTotals,
         // Liste ayarı: KDV kapalıysa sütun/döküm yok; tahsilat gizliyse de toplamlar tüm hareketten
         // paper: sekme/araç çubuğu yok — doğrudan dosya ya da doğrudan yazdırma
-        { vat: prefs.vat, sums: { debit: totals.debit, credit: totals.credit }, discountMode: discMode, paper: true },
+        {
+          vat: prefs.vat, sums: { debit: totals.debit + extraDebit, credit: totals.credit }, discountMode: discMode, paper: true,
+          ...(mergeMode && extraDebit > 0.004 ? {
+            heroNote: extraProd > 0.004
+              ? `${fmtMoney(extraProd, selectedCcy)} ${autoT('üretimde, henüz kesinleşmedi')}`
+              : `${fmtMoney(extraDebit, selectedCcy)} ${autoT('henüz kesinleşmedi')}`,
+          } : {}),
+        },
       );
-      // Onay bekleyenler: kesinleşmiş ekstrenin ALTINA ayrı, "bakiyeye dahil değil" etiketli bölüm.
-      const html = withPending
+      // Klinik/hekim kendi ekstresi: kesinleşmiş ekstrenin ALTINA ayrı, "bakiyeye dahil değil" etiketli bölüm.
+      const html = withPending && !mergeMode
         ? appendBeforeBody(baseHtml, buildPendingAppendixHtml(appendixRows, selectedCcy, kpis.balance))
         : baseHtml;
 
@@ -825,17 +941,35 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
     } finally {
       setExporting(false);
     }
-  }, [clinicInfo, shown, dateFrom, dateTo, selectedCcy, selfView, periodTotals, prefs.vat, totals, discMode, pdfPendingRows, kpis.balance]);
+  }, [clinicInfo, shown, dateFrom, dateTo, selectedCcy, selfView, periodTotals, prefs.vat, totals, discMode, pdfPendingShown, kpis.balance,
+    jobFilter, preSt.data, productionByInvoice, pendingRows, draftInvoices, loadOpenOrders, taxRateForOrders]);
 
   /** Yalnız onay bekleyenler: ön ekstre PDF'i (özet/ayrıntılı, hekim süzgeci), genel ekstreyle aynı açılış. */
   const preStatementCount = preSt.data?.enabled
     ? (preSt.data.invoices ?? []).filter(i => (i.currency || 'TRY') === selectedCcy).length : 0;
-  const preDoctors = useMemo(() => doctorNamesOf(preSt.data), [preSt.data]);
+  // Ön ekstreye eklenen "Üretimde olanlar" (bilgi; onaya/bakiyeye dahil değil). Çıktı süzgeci
+  // "Teslim edilen" ise eklenmez. Hekim seçiliyse yalnız o hekimin işleri.
+  // Birleşik ön ekstre: faturası olmayan TÜM işler (üretimde + teslim edilmiş-faturasız), çıktı süzgeci ve hekimle
+  const preProductionRows = useMemo(() => pendingRows.filter(r =>
+    r.kind === 'order' && (jobFilter === 'all' || r.production === jobFilter)
+      && (!preDoctor || (r.doctorName ?? '').trim() === preDoctor)),
+  [pendingRows, jobFilter, preDoctor]);
+  const productionCount = pendingRows.filter(r => r.production === 'production').length;
+  /** Ön ekstre açılabilir mi: onayda fatura ya da üretimde iş var. */
+  const preAvailable = !!preSt.data?.enabled && (preStatementCount > 0 || productionCount > 0);
+  const preDoctors = useMemo(() => {
+    const set = new Set(doctorNamesOf(preSt.data));
+    for (const r of pendingRows) if (r.production === 'production' && r.doctorName?.trim()) set.add(r.doctorName.trim());
+    return [...set];
+  }, [preSt.data, pendingRows]);
   const handlePendingPdf = useCallback((action: 'pdf' | 'print' = 'pdf') => {
     const data = preSt.data;
     if (!data) return;
     const fmt = preFmt ?? preFmtSetting;
-    const scoped = preDoctor ? scopeToDoctor(data, preDoctor) : data;
+    const scoped0 = preDoctor ? scopeToDoctor(data, preDoctor) : data;
+    // Çıktı süzgeci fatura satırlarına da uygulanır (onaydaki faturalar teslim edilmiş işlerdir)
+    const scoped = jobFilter === 'all' ? scoped0
+      : { ...scoped0, invoices: scoped0.invoices.filter(i => (productionByInvoice[i.id] ?? 'delivered') === jobFilter) };
     const now = new Date();
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const safe = (x: string) => x.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'Klinik';
@@ -846,7 +980,19 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
       const lab = await fetchLabLetterhead();
       // Sekme yok (doğrudan dosya/yazdırma) → kâğıt görünümü.
       const paper = true;
-      const input = { clinicName: name, lab, data: scoped, currency: selectedCcy, paper };
+      // Tek tablo (kullanıcı 2026-12-03): faturası olmayan işler fatura satırlarıyla aynı tabloda, rozetli;
+      // KDV dökümü + bakiye + kapanış hepsini kapsar.
+      const fmtC = (n: number) => fmtMoney(n, selectedCcy);
+      const orders = await loadOpenOrders(preProductionRows);
+      const merged = {
+        // Ayrıntılıda birim fiyat fatura satırları gibi simgesiz ("2 × 1.400,00" — buildPreStatementHtml.money)
+        extra: openOrderLines(orders, taxRateForOrders, fmt, fmt === 'ayrintili'
+          ? (n: number) => (Number(n) || 0).toLocaleString(printLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : fmtC),
+        productionOf: (id: string) => productionByInvoice[id] ?? 'delivered',
+        fmt: fmtC,
+      };
+      const input = { clinicName: name, lab, data: scoped, currency: selectedCcy, paper, merged };
       return fmt === 'ayrintili' ? buildPreStatementDetailHtml(input) : buildPreStatementSummaryHtml(input);
     })();
     setExporting(true);
@@ -856,13 +1002,13 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
         toast.error(m === 'POPUP_BLOCKED' ? autoT('Açılır pencere engellendi — bu siteye izin verip tekrar deneyin.') : `${action === 'pdf' ? autoT('PDF oluşturulamadı') : autoT('Yazdırılamadı')}: ${m}`);
       })
       .finally(() => setExporting(false));
-  }, [preSt.data, preFmt, preFmtSetting, preDoctor, clinicInfo, selectedCcy]);
+  }, [preSt.data, preFmt, preFmtSetting, preDoctor, clinicInfo, selectedCcy, preProductionRows, jobFilter, productionByInvoice, loadOpenOrders, taxRateForOrders]);
 
   /** PDF / Yazdır: kapsam menüden (Ön / Onaylanmış / Tam ekstre) ya da seçenek penceresinden gelir. */
   const runStatementOutput = (action: 'pdf' | 'print', mode: PdfMode = pdfMode) => {
-    if (mode === 'pending' && preStatementCount > 0) { handlePendingPdf(action); return; }
+    if (mode === 'pending' && preAvailable) { handlePendingPdf(action); return; }
     const detail = (preFmt ?? preFmtSetting) === 'ayrintili';
-    void handlePrint(mode !== 'statement' && pdfPendingRows.length > 0, action, detail);
+    void handlePrint(mode !== 'statement' && pdfPendingShown.length > 0, action, detail);
   };
   const pickScope = (action: 'pdf' | 'print') => (s: StatementScope) => {
     const m = scopeToMode(s);
@@ -1051,14 +1197,16 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
             <StatementScopeMenu
               icon={Download} label={isDesktop ? 'PDF' : ''}
               tooltipTitle={autoT('PDF indir')} tooltipText={autoT('Ön ekstre, onaylanmış ekstre ya da tam ekstre')}
-              busy={exporting} current={modeToScope(pdfMode)} preDisabled={preStatementCount === 0}
+              busy={exporting} current={modeToScope(pdfMode)} preDisabled={!preAvailable}
               onPick={pickScope('pdf')}
+              jobFilter={!selfView && jobCounts.all > 0 ? jobFilter : undefined} onJobFilter={setJobFilter} jobCounts={jobCounts}
             />
             <StatementScopeMenu
               icon={Printer} label={isDesktop ? autoT('Yazdır') : ''}
               tooltipTitle={autoT('Yazdır')} tooltipText={autoT('Ön ekstre, onaylanmış ekstre ya da tam ekstre')}
-              busy={exporting} current={modeToScope(pdfMode)} preDisabled={preStatementCount === 0}
+              busy={exporting} current={modeToScope(pdfMode)} preDisabled={!preAvailable}
               onPick={pickScope('print')}
+              jobFilter={!selfView && jobCounts.all > 0 ? jobFilter : undefined} onJobFilter={setJobFilter} jobCounts={jobCounts}
             />
             <GlassTooltip title={autoT('PDF seçenekleri')} text={autoT('Ön ekstre / onaylanmış ekstre / tam ekstre; özet ya da ayrıntılı')}>
               <PillBtn icon={SlidersHorizontal} onPress={() => setPdfOpen(true)} busy={exporting} variant="ghost" />
@@ -1120,7 +1268,7 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
                 <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: U.ink[100] }}>
                   {([
                     { key: 'onay' as const, label: `${autoT('Onayda')} · ${awaitingCount}` },
-                    { key: 'faturasiz' as const, label: `${autoT('Hizmet bedeli bekleyen')} · ${pendingRows.length}` },
+                    { key: 'faturasiz' as const, label: `${autoT('Üretimde olanlar')} · ${pendingRows.length}` },
                   ]).map(opt => {
                     const active = pendTabEff === opt.key;
                     return (
@@ -1152,6 +1300,7 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
                 clinicName={clinicName}
                 currency={selectedCcy}
                 onApproved={() => setReloadTick(t => t + 1)}
+                productionByInvoice={productionByInvoice}
               />
             </View>
 
@@ -1159,7 +1308,7 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
             {pendTabEff === 'faturasiz' ? (
               pendingRows.length === 0 ? (
                 <Text style={{ paddingHorizontal: 18, paddingVertical: 16, fontSize: 12.5, color: U.ink[400] }}>
-                  {autoT('Hizmet bedeli bekleyen iş yok')}
+                  {autoT('Üretimde iş yok')}
                 </Text>
               ) : (
                 <>
@@ -1168,7 +1317,7 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
                     paddingHorizontal: 18, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: U.hairline,
                   }}>
                     <Text style={{ flex: 1, minWidth: 180, fontSize: 12, color: U.ink[500] }}>
-                      {autoT('Hizmet bedelini görmek ve kesinleştirmek için satıra dokun')}
+                      {autoT('Siparişi açmak için satıra dokun')}
                     </Text>
                     <Text style={{ fontSize: 12, color: U.ink[500] }}>
                       <Text style={{ fontWeight: '700', color: U.chipTones.warning.fg }}>{fmtMoney(pendingTotal, selectedCcy)}</Text>
@@ -1200,6 +1349,9 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
                       {row.subtitle || '—'}
                     </Text>
                   </View>
+
+                  {/* Üretim durumu ibaresi — kullanıcı: "önünde üretimde, bitenlere teslim edildi" */}
+                  <ProductionChip state={row.production} />
 
                   {row.kind === 'draft' && (
                     <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: STATUS_CHIP.taslak.bg }}>
@@ -1614,12 +1766,17 @@ export function ClinicStatementScreen({ clinicId: clinicIdProp, selfView = false
 
       <StatementPdfModal
         open={pdfOpen}
-        pendingCount={pdfPendingRows.length}
-        pendingTotal={pdfPendingRows.reduce((t, r) => t + r.amount, 0)}
+        pendingCount={pdfPendingShown.length}
+        pendingTotal={pdfPendingShown.reduce((t, r) => t + r.amount, 0)}
+        jobFilter={jobFilter}
+        onJobFilter={setJobFilter}
+        jobCounts={jobCounts}
         currency={selectedCcy}
         mode={pdfMode}
         onMode={setPdfMode}
         preCount={preStatementCount}
+        preAvailable={preAvailable}
+        preProductionCount={preProductionRows.length}
         preFormat={preFmt ?? preFmtSetting}
         onPreFormat={setPreFmt}
         doctors={preDoctors}
@@ -1960,8 +2117,14 @@ const modeToScope = (m: PdfMode): StatementScope => (m === 'pending' ? 'pre' : m
 
 function StatementPdfModal({
   open, pendingCount, pendingTotal, currency, mode, onMode, preCount, preFormat, onPreFormat,
-  doctors, doctor, onDoctor, onClose, onRun,
+  doctors, doctor, onDoctor, onClose, onRun, jobFilter, onJobFilter, jobCounts, preAvailable, preProductionCount,
 }: {
+  /** Ön ekstre seçilebilir mi (onayda fatura ya da üretimde iş var) */
+  preAvailable: boolean;
+  /** Ön ekstreye eklenecek "Üretimde olanlar" sayısı (süzgeç + hekim uygulanmış) */
+  preProductionCount: number;
+  /** Kesinleşmemiş işlerden çıktıya girecekler: Hepsi / Teslim edilenler / Üretimdekiler */
+  jobFilter: JobFilter; onJobFilter: (f: JobFilter) => void; jobCounts: Record<JobFilter, number>;
   open: boolean; pendingCount: number; pendingTotal: number; currency: string;
   mode: PdfMode; onMode: (m: PdfMode) => void;
   /** Ön ekstrede (klinik onayında) bu dövizdeki fatura sayısı — 0 ise "Yalnız onay bekleyenler" çıkmaz. */
@@ -1972,7 +2135,7 @@ function StatementPdfModal({
 }) {
   const U = useInkUI();
   const web = Platform.OS === 'web' ? ({ cursor: 'pointer', outlineStyle: 'none' } as any) : {};
-  const eff: PdfMode = mode === 'pending' && preCount === 0 ? 'with' : mode;
+  const eff: PdfMode = mode === 'pending' && !preAvailable ? 'with' : mode;
   const chip = (label: string, active: boolean, onPress: () => void, key?: string) => (
     <Pressable
       key={key ?? label}
@@ -1988,7 +2151,7 @@ function StatementPdfModal({
   );
   const lbl = { fontSize: 10, fontWeight: '700' as const, letterSpacing: 0.8, textTransform: 'uppercase' as const, color: U.ink[400] };
   const hint = eff === 'pending'
-    ? `${preCount} ${autoT('hizmet bedeli klinik onayında')} — ${autoT('kesinleşmiş ekstre olmadan yalnız ön ekstre')}`
+    ? `${preCount} ${autoT('hizmet bedeli klinik onayında')}${preProductionCount > 0 ? ` · ${preProductionCount} ${autoT('iş üretimde')}` : ''} — ${autoT('kesinleşmiş ekstre olmadan yalnız ön ekstre')}`
     : eff === 'with' && pendingCount > 0
       ? `${pendingCount} ${autoT('kesinleşmemiş kalem')} · ${fmtMoney(pendingTotal, currency)} — ${autoT('ekstrenin altında ayrı bölüm olarak yer alır, bakiyeye eklenmez')}`
       : eff === 'statement' ? autoT('Yalnız kesinleşmiş hareketler') : autoT('Onay bekleyen ya da taslak kalem yok');
@@ -2001,7 +2164,7 @@ function StatementPdfModal({
             <View style={{ gap: 8 }}>
               <Text style={lbl}>{autoT('İçerik')}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {preCount > 0 ? chip(autoT('Ön ekstre'), eff === 'pending', () => onMode('pending'), 'm:p') : null}
+                {preAvailable ? chip(autoT('Ön ekstre'), eff === 'pending', () => onMode('pending'), 'm:p') : null}
                 {chip(autoT('Onaylanmış ekstre'), eff === 'statement', () => onMode('statement'), 'm:s')}
                 {chip(autoT('Tam ekstre'), eff === 'with', () => onMode('with'), 'm:w')}
               </View>
@@ -2017,6 +2180,21 @@ function StatementPdfModal({
                 {preFormat === 'ayrintili' ? autoT('Her hizmet bedelinin altında iş kalemleri: açıklama, adet × fiyat, hasta, sipariş no') : autoT('Hizmet bedeli başına tek satır')}
               </Text>
             </View>
+            {eff !== 'statement' && jobCounts.all > 0 ? (
+              <View style={{ gap: 8 }}>
+                <Text style={lbl}>{autoT('Kesinleşmemiş işler')}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {chip(`${autoT('Hepsi')} · ${jobCounts.all}`, jobFilter === 'all', () => onJobFilter('all'), 'j:all')}
+                  {chip(`${autoT('Teslim edilenler')} · ${jobCounts.delivered}`, jobFilter === 'delivered', () => onJobFilter('delivered'), 'j:del')}
+                  {chip(`${autoT('Üretimdekiler')} · ${jobCounts.production}`, jobFilter === 'production', () => onJobFilter('production'), 'j:prod')}
+                </View>
+                <Text style={{ fontSize: 11.5, color: U.ink[500] }}>
+                  {jobFilter === 'delivered' ? autoT('Yalnız teslim edilmiş işler gönderilir')
+                    : jobFilter === 'production' ? autoT('Yalnız üretimdeki işler gönderilir')
+                      : autoT('Üretimdeki ve teslim edilmiş tüm işler gönderilir')}
+                </Text>
+              </View>
+            ) : null}
             {eff === 'pending' ? (
               <>
                 {doctors.length > 0 ? (

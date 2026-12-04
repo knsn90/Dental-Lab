@@ -16,6 +16,8 @@
  * Mobilde kart liste, masaüstünde tablo (hub ile aynı 900px eşiği).
  */
 
+import type { ProductionState } from '../../invoices/lib/statementJobFilter';
+import { ProductionChip } from '../../invoices/components/ProductionChip';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Modal, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import {
@@ -365,7 +367,9 @@ const GROUPS_OPEN_BELOW = 100;
 /** Bir sipariş grubunda ilk çizilen kalem sayısı; gerisi "Daha fazla göster" ile. */
 const PAGE_SIZE = 60;
 
-export function InvoiceBlock({ inv, desktop, expanded, onToggle, onItem, filtered, itemTotal, onEdit }: {
+export function InvoiceBlock({ inv, desktop, expanded, onToggle, onItem, filtered, itemTotal, onEdit, production }: {
+  /** Yalnız lab hesap ekstresi: "Üretimde / Teslim edildi" rozeti. Verilmezse çizilmez (klinik paneli). */
+  production?: ProductionState;
   inv: PreStatementInvoice; desktop: boolean; expanded: boolean;
   onToggle: () => void; onItem: (it: PreStatementItem) => void;
   /** Yalnız lab: faturayı aynı sayfada popup'ta düzenle. Verilmezse düğme çizilmez (klinik paneli). */
@@ -400,6 +404,7 @@ export function InvoiceBlock({ inv, desktop, expanded, onToggle, onItem, filtere
             <Text style={{ fontSize: 14, fontWeight: '600', color: U.ink[900] }} numberOfLines={1}>
               {inv.invoice_number || autoT('Taslak hizmet bedeli')}
             </Text>
+            {production ? <ProductionChip state={production} /> : null}
             {disputeStatus ? <DisputeChip status={disputeStatus} /> : null}
           </View>
           <Text style={{ fontSize: 11.5, color: U.ink[400] }} numberOfLines={1}>

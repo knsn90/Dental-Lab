@@ -243,6 +243,32 @@ export async function fetchUnbilledWorkOrders(clinicId?: string) {
 }
 
 /**
+ * Ekstre "kesinleşmemiş kalemler": iptal edilmemiş, faturasız TÜM işler (üretimdekiler dahil)
+ * + iş durumu. v_unbilled_work_orders'tan farkı yalnız teslim filtresinin olmaması
+ * (migration 20261202120000). Bakiyeye dahil DEĞİL.
+ */
+/** Birleşik ekstre PDF'i: faturası olmayan işlerin kalemleri (ad · adet × fiyat · döviz). Salt okunur, RLS geçerli. */
+export async function fetchOpenOrderItems(workOrderIds: string[]) {
+  if (workOrderIds.length === 0) return [] as { work_order_id: string; name: string | null; quantity: number; price: number; currency: string | null }[];
+  const { data, error } = await supabase
+    .from('order_items')
+    .select('work_order_id, name, quantity, price, currency')
+    .in('work_order_id', workOrderIds)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as { work_order_id: string; name: string | null; quantity: number; price: number; currency: string | null }[];
+}
+
+export async function fetchStatementOpenOrders(clinicId: string) {
+  return supabase
+    .from('v_statement_open_orders')
+    .select('*')
+    .eq('clinic_id', clinicId)
+    .order('created_at', { ascending: false })
+    .returns<UnbilledWorkOrder[]>();
+}
+
+/**
  * Kliniğin özel fiyat listesindeki baskın para birimi.
  *
  * NEDEN: hesap ekstresi katı per-currency çalışır ve varsayılan sekme körlemesine
@@ -565,7 +591,7 @@ const CLINIC_STATEMENT_SELECT = `
   *,
   doctor:doctors!invoices_doctor_id_fkey(id, full_name, phone, clinic_id),
   clinic:clinics!invoices_clinic_id_fkey(id, name, address, phone, email),
-  work_order:work_orders!invoices_work_order_id_fkey(id, order_number, patient_name, delivery_date, revision_responsible,
+  work_order:work_orders!invoices_work_order_id_fkey(id, order_number, patient_name, delivery_date, status, revision_responsible,
     revision_of:revision_of_id(order_number)),
   payments:payments(*, receiver:profiles!payments_received_by_fkey(id, full_name)),
   items:invoice_items(total, net_total, order_item:order_items(work_order_id))

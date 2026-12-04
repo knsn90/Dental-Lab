@@ -28,6 +28,16 @@ export type PreStatementPdfInput = {
    * Masaüstü sekme önizlemesinde false verilir → genel ekstreyle aynı ekran düzeni + araç çubuğu.
    */
   paper?: boolean;
+  /**
+   * Birleşik ön ekstre: faturası olmayan işler (lib/statementProductionLines.openOrderLines) aynı tabloda;
+   * fatura satırlarına iş durumu rozeti. Verilmezse belge bit bit aynı.
+   */
+  merged?: {
+    extra: Omit<StatementLine, 'balance'>[];
+    productionOf: (invoiceId: string) => 'production' | 'delivered';
+    /** Para biçimi (hero notu: "₺26.400 üretimde …") */
+    fmt: (n: number) => string;
+  };
 };
 
 function fmtDate(iso: string): string {
@@ -71,7 +81,11 @@ function build(
   /** İş dökümü: başlık değişir, onay bandı yok, satır durumu "Fatura" (taslak değil). Verilmezse ön ekstre. */
   workBreakdown?: { documentTitle: string },
 ): string {
-  const r = preStatementLines(input.data, input.currency, mode, { money });
+  const mg = workBreakdown ? undefined : input.merged;
+  const r = preStatementLines(input.data, input.currency, mode, mg ? { money, extra: mg.extra, productionOf: mg.productionOf } : { money });
+  // Kesinleşmemiş iş toplamı (faturası olmayan): hero notu ve bant metni için
+  const prodSum = mg ? mg.extra.filter((l) => l.production === 'production').reduce((s, l) => s + Math.round(l.debit * 100), 0) / 100 : 0;
+  const orderSum = mg ? mg.extra.reduce((s, l) => s + Math.round(l.debit * 100), 0) / 100 : 0;
   // Tüm satırlar tek hekimse hekim adı her satırda tekrarlanmaz; Cari Bilgileri kartına bir kez yazılır.
   const doctors = new Set(r.lines.map((l) => (l.doctorName ?? '').trim()));
   const soleDoctor = doctors.size === 1 && r.lines.length > 1 ? [...doctors][0] : '';
@@ -110,8 +124,11 @@ function build(
           documentTitle: autoT('Ön Ekstre'),
           notice: {
             title: autoT('Ön ekstre — onay bekliyor'),
-            text: autoT('Bu belgedeki faturalar henüz kesinleşmedi; onaylandığında kesinleşir.'),
+            text: orderSum > 0.004
+              ? autoT('Faturalar onaylandığında kesinleşir; üretimdeki işler teslimde faturalanır. İşlerin KDV’si tahminidir.')
+              : autoT('Bu belgedeki faturalar henüz kesinleşmedi; onaylandığında kesinleşir.'),
           },
+          ...(mg && prodSum > 0.004 ? { heroNote: `${mg.fmt(prodSum)} ${autoT('üretimde, henüz kesinleşmedi')}` } : {}),
           ...(approve ? { approve } : {}),
         }),
       ...(r.hideOpening ? { hideOpening: true } : {}),

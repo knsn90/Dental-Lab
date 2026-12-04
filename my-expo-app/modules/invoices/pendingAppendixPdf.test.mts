@@ -30,7 +30,7 @@ registerHooks({
 });
 
 const { buildStatementHtml } = await import('./buildStatementHtml.ts');
-const { buildPendingAppendixHtml, appendBeforeBody } = await import('./lib/pendingAppendixHtml.ts');
+const { buildPendingAppendixHtml, buildProductionAppendixHtml, appendBeforeBody } = await import('./lib/pendingAppendixHtml.ts');
 
 const lab = { name: 'Lab', logo_url: null, address: null, phone: null, email: null, tax_number: null };
 const line = { date: '2026-11-10', type: 'invoice', description: 'X', invoiceNo: 'F-1', debit: 1000, credit: 0, balance: 1000, tax: 0 };
@@ -70,4 +70,36 @@ test('ön ekstre: paper:false genel ekstreyle aynı ekran düzeni (araç çubuğ
   assert.doesNotMatch(paper, /class="toolbar"/);
   // genel ekstreyle aynı araç çubuğu
   assert.match(base, /class="toolbar"/);
+});
+
+test('üretim ibaresi: Üretimde / Teslim edildi; faturasız işte "Taslak" rozeti yok', () => {
+  const html = buildPendingAppendixHtml([
+    { ref: 'S-1', date: '2026-12-01', description: 'A', status: 'order', production: 'production', amount: 100 },
+    { ref: 'F-2', date: '2026-12-01', description: 'B', status: 'awaiting', production: 'delivered', amount: 50 },
+  ], 'TRY', 0);
+  assert.ok(html.includes('Üretimde'));
+  assert.ok(html.includes('Teslim edildi'));
+  assert.ok(html.includes('Onay bekliyor'));
+  assert.ok(!html.includes('>Taslak<'));
+});
+
+test('ön ekstre "Üretimde olanlar" eki: boşsa yok, doluysa başlık + rozet + toplam', () => {
+  assert.equal(buildProductionAppendixHtml([], 'TRY'), '');
+  const html = buildProductionAppendixHtml([
+    { ref: 'NEX-1', date: '2026-12-01', description: 'A', amount: 100 },
+    { ref: 'NEX-2', date: '2026-12-02', description: 'B', amount: 50 },
+  ], 'TRY');
+  assert.ok(html.includes('Üretimde olanlar'));
+  assert.ok(html.includes('NEX-1') && html.includes('NEX-2'));
+  assert.ok(html.includes('150'));
+  assert.ok(html.includes('onaya ve bakiyeye dahil değildir'));
+});
+
+test('üretimdekiler eki: ön ekstre bakiyesi verilirse genel toplam = bakiye + üretimdeki', () => {
+  const html = buildProductionAppendixHtml([
+    { ref: 'NEX-1', date: '2026-12-01', description: 'A', amount: 26400 },
+  ], 'TRY', { label: 'Ön ekstre kapanış bakiyesi', amount: 12980 });
+  assert.ok(html.includes('Ön ekstre kapanış bakiyesi'));
+  assert.ok(html.includes('Genel toplam (üretimdekiler dahil)'));
+  assert.ok(html.includes('TRY 39380.00'), 'genel toplam 12.980 + 26.400');
 });

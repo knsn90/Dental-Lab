@@ -3,7 +3,8 @@
  *
  * Gönderen/alıcı hareketin yönünden çözülür (shipLabel.resolveShipParties).
  * Lab: ad + logo + fatura künyesindeki açık adres + telefon. Klinik: kayıtlı
- * ad, adres, telefon; hekim adı siparişten. Hasta bilgisi basılmaz.
+ * ad, adres, telefon; hekim adı siparişten. Hasta adı lab ayarına göre
+ * (baş harf / ad + soyad baş harfi / hiç) basılır.
  *
  * Hedef bir kurye hareketi (id) ya da — kurye çağrılmadan belge almak için —
  * yalnız bir AMAÇ olabilir. Amaçla basılan fişte hareket kaydı yoktur: yön amacın
@@ -22,7 +23,8 @@ import { resolveShipParties, isFinalLeg, labPartyAddress, adHocLeg, provaPurpose
 import { slipProvaKind, type ProvaSnapshot } from '../prova/provaModel';
 import { localQrSvg } from './qrSvg';
 import { formatAddress } from '../../../core/util/formatAddress';
-import { patientInitials } from './workLabel';
+import { patientPrintName } from './workLabel';
+import { getPatientNamePrint } from '../../../core/store/labSettingsStore';
 
 const LEG_SELECT = 'id, mode, purpose, direction, notes, created_at, external_provider, external_tracking_no, '
   + 'destination_name, destination_address, destination_phone, origin_name, origin_address, '
@@ -100,8 +102,8 @@ export async function buildShipLabelDoc(
     final: isFinalLeg(leg.purpose),
     purposeLabel: provaPurposeLabel(leg.purpose, DELIVERY_PURPOSE_LABELS[(leg.purpose ?? 'teslimat') as DeliveryPurpose] ?? 'Diğer', provaKind),
     note: leg.notes,
-    // Hasta yalnız baş harfleriyle (KVKK) — tam ad fişe basılmaz.
-    patientInitials: patientInitials(order.patient_name) || null,
+    // Hasta adı lab ayarına göre (varsayılan baş harf; tam ad hiçbir ayarda basılmaz).
+    patientInitials: patientPrintName(order.patient_name, getPatientNamePrint()) || null,
     from,
     to,
     lab: { name: lab.name ?? '', logoUrl: lab.logo_url ?? null },
